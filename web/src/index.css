@@ -35,3 +35,55 @@ dialog::backdrop { background: rgb(12 26 24 / .45); }
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
 @media print { .no-print { display: none !important; } body { background: #fff; } }
+
+/* ---------- colour and motion ---------- */
+body { background: radial-gradient(900px 500px at 100% 0%, #e7f3ef 0%, transparent 60%), radial-gradient(700px 500px at 30% 100%, #fdf3e1 0%, transparent 60%), var(--color-chalk); background-attachment: fixed; }
+main { background-image: radial-gradient(rgb(15 76 69 / .07) 1px, transparent 1px); background-size: 22px 22px; }
+
+/* Cards light up under the pointer and lift a little. */
+main .border.bg-paper:not(button, input, select, textarea, a) {
+  background-image: radial-gradient(240px circle at var(--mx, -300px) var(--my, -300px), rgb(34 197 94 / .11), transparent 70%);
+  box-shadow: 0 1px 2px rgb(12 26 24 / .05); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+main li.border.bg-paper:hover { transform: translateY(-3px) rotate(-.3deg); box-shadow: 0 12px 24px -10px rgb(12 26 24 / .28); border-color: rgb(15 76 69 / .35); }
+main tbody tr { transition: background-color .15s; }
+main tbody tr:hover { background: var(--color-pine-soft); }
+
+.btn-primary { background-image: linear-gradient(110deg, #0f4c45 0%, #13705f 45%, #2aa183 50%, #13705f 55%, #0f4c45 100%); background-size: 260% 100%; background-position: 100% 0; transition: background-position .6s, transform .12s, box-shadow .2s; box-shadow: 0 4px 12px -4px rgb(15 76 69 / .55); }
+.btn-primary:hover:not(:disabled) { background-position: 0 0; }
+button:not(:disabled):active { transform: scale(.95); }
+dialog { box-shadow: 0 30px 60px -20px rgb(12 26 24 / .5); }
+dialog::backdrop { backdrop-filter: blur(3px); }
+
+.nav-ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; transition: transform .2s; }
+.title-ico { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; font-size: 27px; box-shadow: 0 8px 18px -8px rgb(12 26 24 / .35); }
+.hero { position: relative; overflow: hidden; color: #fff; background: linear-gradient(120deg, #0c1a18, #0f4c45 55%, #14705c); }
+.hero::before, .hero::after { content: ''; position: absolute; width: 320px; height: 320px; border-radius: 50%; filter: blur(60px); opacity: .45; }
+.hero::before { background: #d9901a; top: -170px; right: 18%; }
+.hero::after { background: #6366f1; bottom: -200px; left: 8%; }
+.hero > * { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page > * { animation: rise .45s cubic-bezier(.2,.7,.3,1.2) backwards; }
+  .page > * > * { animation: rise .45s cubic-bezier(.2,.7,.3,1.2) backwards; }
+  .page > * > :nth-child(2) { animation-delay: .06s; } .page > * > :nth-child(3) { animation-delay: .12s; } .page > * > :nth-child(n+4) { animation-delay: .18s; }
+  .page li, .page tbody tr { animation: rise .35s ease-out backwards; }
+  .page li:nth-child(2), .page tbody tr:nth-child(2) { animation-delay: .05s; } .page li:nth-child(3), .page tbody tr:nth-child(3) { animation-delay: .1s; }
+  .page li:nth-child(4), .page tbody tr:nth-child(4) { animation-delay: .15s; } .page li:nth-child(n+5), .page tbody tr:nth-child(n+5) { animation-delay: .2s; }
+  .float { animation: float 4s ease-in-out infinite; } .float.late { animation-delay: -2s; }
+  .twinkle { animation: twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; } .twinkle.late { animation-delay: -1.2s; }
+  .pulse-soft { animation: twinkle 3.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .grow { animation: grow .7s cubic-bezier(.2,.8,.3,1.3) backwards; transform-box: fill-box; transform-origin: bottom; }
+  .bar { animation: stretch .8s cubic-bezier(.2,.8,.3,1.1) backwards; transform-origin: left; }
+  .wave { display: inline-block; animation: wave 2.4s ease-in-out 3; transform-origin: 70% 70%; }
+  .hero::before { animation: float 7s ease-in-out infinite; } .hero::after { animation: float 9s ease-in-out -3s infinite; }
+  .title-ico:hover, .jitter:hover .nav-ico, .jitter:hover svg, button:not(:disabled):hover > svg { animation: jitter .45s ease-in-out; }
+  .ring-now { animation: jitter .5s ease-in-out 1s 3; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes float { 50% { transform: translateY(-7px); } }
+@keyframes twinkle { 50% { opacity: .35; transform: scale(.75); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes stretch { from { transform: scaleX(0); } }
+@keyframes jitter { 20% { transform: rotate(-12deg) scale(1.1); } 40% { transform: rotate(10deg) scale(1.1); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(3deg); } }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
+@media print { body, main { background: #fff; } }

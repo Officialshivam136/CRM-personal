@@ -5,6 +5,11 @@ import { Link } from 'react-router-dom';
 import { api, fmtDate, money, type Dashboard, type Ev, type Item } from '../api';
 import { Empty, StageDot, cx } from '../ui';
 import { Approvals } from '../Approvals';
+import { CountUp, DayArt } from '../fx';
+import { Bot, FilePlus2, Search, UserPlus } from 'lucide-react';
+
+const QUICK = [['/leads', 'Add or open leads', UserPlus], ['/leads?error=', 'Find new leads', Search], ['/quotations', 'Quotations', FilePlus2], ['/claude', 'Ask Claude', Bot]] as const;
+const BARS = ['#4a6fa5', '#8b5cf6', '#d9901a', '#22c55e', '#94a3b8'];
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -40,23 +45,46 @@ export default function Today() {
   const sub = n === 0 ? (data.week.length ? `${data.week.length} coming up this week.` : 'No follow-ups or invoices are due this week.')
     : `${overdue ? `${overdue} overdue. ` : ''}${data.week.length} more coming up this week.`;
   const out = Object.entries(data.outstanding);
+  const leadStages = data.byType.find(t => t.typeId === 'lead')?.stages ?? [];
   const days = [...new Set(data.week.map(e => e.date))];
 
   return (
     <div>
-      <p className="text-slate">{greet()}, Shivam.</p>
-      <h1 className="serif mt-1 text-[52px] leading-[1.05]">{headline}</h1>
-      <p className="mt-2 text-[15px] text-slate">{sub}</p>
+      <div className="hero flex items-center justify-between gap-6 rounded-3xl px-6 py-7 md:px-9">
+        <div>
+          <p className="text-white/70">{greet()}, Shivam <span className="wave">👋</span></p>
+          <h1 className="serif mt-1 text-[40px] leading-[1.05] md:text-[50px]">{headline}</h1>
+          <p className="mt-2 text-[15px] text-white/75">{sub}</p>
+          <div className="mt-5 flex flex-wrap gap-2">{QUICK.map(([to, label, Icon]) => <Link key={label} to={to} className="jitter flex h-9 items-center gap-1.5 rounded-full bg-white/12 px-4 text-[13px] font-medium ring-1 ring-white/20 transition hover:-translate-y-0.5 hover:bg-white hover:text-pine"><Icon size={15} />{label}</Link>)}</div>
+        </div>
+        <DayArt />
+      </div>
+      <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{([
+        ['🔔', 'Due now', n, '#fde3dd', '/'], ['📅', 'Next 7 days', data.week.length, '#dde9fb', '/'],
+        ['🎯', 'Leads', leadStages.reduce((a, s) => a + s.count, 0), '#d9f2e6', '/leads'], ['🏆', 'Won', leadStages.find(s => s.stage === 'Won')?.count ?? 0, '#fdefd3', '/leads'],
+      ] as const).map(([icon, label, value, tint, to]) => (
+        <li key={label} className="rounded-2xl border border-line bg-paper">
+          <Link to={to} className="flex items-center gap-3 p-4">
+            <span className={cx('title-ico', label === 'Due now' && value > 0 && 'ring-now')} style={{ background: tint }} aria-hidden>{icon}</span>
+            <span><span className="serif block text-[34px] leading-none"><CountUp value={value} /></span><span className="text-[12.5px] text-slate">{label}</span></span>
+          </Link>
+        </li>))}</ul>
+      {leadStages.some(s => s.count) && (
+        <div className="mt-3 rounded-2xl border border-line bg-paper p-4">
+          <div className="mb-2 text-[13px] font-medium">Lead pipeline</div>
+          <div className="flex h-3 overflow-hidden rounded-full bg-wash">{leadStages.map((s, i) => s.count > 0 && <span key={s.stage} title={`${s.stage}: ${s.count}`} className="bar h-full" style={{ flexGrow: s.count, background: BARS[i % BARS.length], animationDelay: `${i * .12}s` }} />)}</div>
+          <div className="mt-2 flex flex-wrap gap-x-5 text-[12.5px] text-slate">{leadStages.map((s, i) => <span key={s.stage} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: BARS[i % BARS.length] }} />{s.stage} <b className="text-ink">{s.count}</b></span>)}</div>
+        </div>)}
 
       <div className="mt-8"><Approvals items={data.approvals} /></div>
       <div className="mt-2 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section aria-labelledby="needs">
-          <h2 id="needs" className="mb-1 text-[15px] font-semibold">Due now</h2>
+          <h2 id="needs" className="mb-1 text-[15px] font-semibold">🔔 Due now</h2>
           {n ? <ul>{data.needs.map((e, i) => <Row key={i} e={e} today={data.today} lead={leadOf(e.itemId)} onMessage={message} />)}</ul>
-            : <Empty>You’re clear. Set a follow-up date on any item and it will show up here.</Empty>}
+            : <Empty>🎉 You’re clear. Set a follow-up date on any item and it will show up here.</Empty>}
         </section>
         <section aria-labelledby="week">
-          <h2 id="week" className="mb-3 text-[15px] font-semibold">Next 7 days</h2>
+          <h2 id="week" className="mb-3 text-[15px] font-semibold">📅 Next 7 days</h2>
           {days.length ? days.map(d => (
             <div key={d} className="mb-4 grid grid-cols-[56px_minmax(0,1fr)] gap-3">
               <div><div className="serif text-[28px] leading-none">{new Date(d + 'T00:00:00').getDate()}</div>
@@ -68,7 +96,7 @@ export default function Today() {
       <Compose target={writing} onClose={() => setWriting(null)} />
 
       <section className="mt-12 border-t border-line pt-8" aria-labelledby="health">
-        <h2 id="health" className="mb-5 text-[15px] font-semibold">Portfolio</h2>
+        <h2 id="health" className="mb-5 text-[15px] font-semibold">📊 Portfolio</h2>
         {data.totalItems === 0 ? <Empty>No items yet. <Link to="/items" className="font-medium text-pine underline">Add your first item</Link>.</Empty> : (
           <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div className="space-y-5">

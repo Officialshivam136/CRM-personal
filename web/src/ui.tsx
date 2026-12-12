@@ -1,10 +1,12 @@
+import { useLocation } from 'react-router-dom';
+import { EmptyArt } from './fx';
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const cx = (...a: (string | false | undefined)[]) => a.filter(Boolean).join(' ');
 
 export function Button({ variant = 'quiet', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'quiet' | 'danger' | 'ghost' }) {
   const v = {
-    primary: 'bg-pine text-white hover:bg-[#0b3d37] border-pine',
+    primary: 'btn-primary text-white border-pine',
     quiet: 'bg-paper text-ink border-line hover:border-slate/50',
     danger: 'bg-paper text-brick border-line hover:border-brick',
     ghost: 'bg-transparent text-slate border-transparent hover:bg-wash hover:text-ink',
@@ -39,13 +41,22 @@ export function StageDot({ stage }: { stage: string }) {
   return <span className={cx('inline-block size-2 rounded-full', c)} aria-hidden />;
 }
 
+// Each screen's picture and colour, so pages are easy to tell apart.
+export const LOOK: Record<string, [string, string]> = {
+  '/': ['🏠', '#d9f2e6'], '/claude': ['✨', '#ece5fd'], '/leads': ['🎯', '#fde3dd'], '/services': ['🧰', '#fdefd3'], '/quotations': ['📝', '#dde9fb'], '/invoices': ['🧾', '#e3efec'],
+  '/income': ['💰', '#fdefd3'], '/items': ['📦', '#f3e8dc'], '/hosting': ['🌐', '#d8f0f7'], '/social': ['📣', '#fce1ee'], '/mail': ['📬', '#dde9fb'], '/vault': ['🔐', '#e6e8ee'],
+  '/types': ['🗂️', '#f3e8dc'], '/access': ['🔑', '#fdefd3'], '/settings': ['⚙️', '#e6e8ee'],
+};
+
 export function PageTitle({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
+  const [icon, tint] = LOOK[useLocation().pathname] ?? ['📋', '#e3efec'];
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="serif text-[38px] leading-none">{title}</h1>{sub && <p className="mt-2 text-slate">{sub}</p>}</div>{action}
+      <div className="flex items-center gap-4"><span className="title-ico" style={{ background: tint }} aria-hidden>{icon}</span>
+        <div><h1 className="serif text-[38px] leading-none">{title}</h1>{sub && <p className="mt-2 text-slate">{sub}</p>}</div></div>{action}
     </div>
   );
 }
-export const Empty = ({ children }: { children: ReactNode }) => <div className="rounded-lg border border-dashed border-line py-14 text-center text-slate">{children}</div>;
+export const Empty = ({ children }: { children: ReactNode }) => <div className="rounded-xl border-2 border-dashed border-line bg-paper/60 px-4 py-10 text-center text-slate"><EmptyArt />{children}</div>;
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 export { cx };

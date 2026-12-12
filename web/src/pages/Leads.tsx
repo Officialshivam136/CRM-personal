@@ -8,6 +8,11 @@ import ItemDrawer from './ItemDrawer';
 import { FollowUp } from './Items';
 import LeadFinder, { ImportSheet } from './LeadFinder';
 import Compose, { waNumber, type Channel } from './Outreach';
+import { confetti } from '../fx';
+
+const MOOD: Record<string, string> = { New: '🌱', Contacted: '💬', Proposal: '📄', Won: '🏆', Lost: '💤' };
+const TINTS = ['from-emerald-400 to-teal-600', 'from-amber-300 to-orange-500', 'from-sky-400 to-indigo-500', 'from-fuchsia-400 to-purple-600', 'from-rose-400 to-red-500'];
+const Face = ({ name }: { name: string }) => <span aria-hidden className={cx('grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br text-[13px] font-semibold text-white shadow', TINTS[(name.charCodeAt(0) + name.length) % TINTS.length])}>{name.trim().charAt(0).toUpperCase()}</span>;
 
 const blank = { name: '', phone: '', email: '', source: '', service: '', value: '', nextFollowUp: '', notes: '' };
 const LINKS = [['website', 'Website'], ['linkedin', 'LinkedIn'], ['instagram', 'Instagram'], ['facebook', 'Facebook']] as const;
@@ -43,14 +48,14 @@ export default function Leads() {
   const leads = (items.data ?? []).filter(i => i.typeId === 'lead');
   const open = (id: string | null) => { const n = new URLSearchParams(sp); id ? n.set('open', id) : n.delete('open'); setSp(n, { replace: true }); };
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => api(`/items/${id}`, 'PATCH', { status }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['items'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }); }, onError: e => alert(errMsg(e)) });
+    onSuccess: (_, v) => { if (v.status === 'Won') confetti(); qc.invalidateQueries({ queryKey: ['items'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }); }, onError: e => alert(errMsg(e)) });
   const sum = (l: Item[]) => l.reduce((s, i) => s + (Number(i.custom.value) || 0), 0);
   const openId = sp.get('open');
 
   if (types.data && !t) return <Empty>The Lead type was deleted. Add it again on the Types screen.</Empty>;
   const openValue = sum(leads.filter(i => !['Won', 'Lost'].includes(i.status)));
   const stagePick = (i: Item, cls: string) => <Select aria-label={`Stage of ${i.name}`} className={cx('h-7 text-[13px]', cls)} value={i.status} onChange={e => move.mutate({ id: i.id, status: e.target.value })}>
-    {t?.stages.map(x => <option key={x}>{x}</option>)}</Select>;
+    {t?.stages.map(x => <option key={x} value={x}>{MOOD[x] ? `${MOOD[x]} ${x}` : x}</option>)}</Select>;
 
   return (
     <div>
@@ -88,10 +93,10 @@ export default function Leads() {
             {t?.stages.map(s => { const col = leads.filter(i => i.status === s); return (
               <section key={s} aria-label={s} className="min-w-[180px] flex-1 rounded-lg bg-wash/70 p-2" onDragOver={e => e.preventDefault()}
                 onDrop={e => { const id = e.dataTransfer.getData('text/plain'); if (leads.some(l => l.id === id && l.status !== s)) move.mutate({ id, status: s }); }}>
-                <h3 className="flex items-center gap-2 px-2 pb-2 pt-1 text-[13px] font-semibold"><StageDot stage={s} />{s}<span className="font-normal text-slate">{col.length}</span></h3>
+                <h3 className="flex items-center gap-2 px-2 pb-2 pt-1 text-[13px] font-semibold">{MOOD[s] ? <span aria-hidden>{MOOD[s]}</span> : <StageDot stage={s} />}{s}<span className="ml-auto rounded-full bg-paper px-2 text-[12px] font-medium text-slate shadow-sm">{col.length}</span></h3>
                 <ul className="space-y-2">{col.map(i => (
-                  <li key={i.id} draggable onDragStart={e => e.dataTransfer.setData('text/plain', i.id)} className="rounded-md border border-line bg-paper p-3">
-                    <button onClick={() => open(i.id)} className="cursor-pointer text-left font-medium hover:text-pine">{i.name}</button>
+                  <li key={i.id} draggable onDragStart={e => e.dataTransfer.setData('text/plain', i.id)} className="cursor-grab rounded-xl border border-line bg-paper p-3 active:cursor-grabbing">
+                    <div className="mb-1 flex items-center gap-2"><Face name={i.name} /><button onClick={() => open(i.id)} className="cursor-pointer text-left font-medium leading-tight hover:text-pine">{i.name}</button></div>
                     <div className="text-[13px] text-slate">{i.custom.service || i.custom.city || i.custom.source || 'No service noted'}</div>
                     {i.custom.value && <div className="serif text-[20px]">{money(Number(i.custom.value) || 0, currency)}</div>}
                     <div className="mt-1"><Contact i={i} onMessage={message} onCheck={setChecking} /></div>
