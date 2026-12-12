@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Private data: database, encryption key, logs, backups. Never commit these.
+data/
+*.db
+*.db-shm
+*.db-wal
+.secret
+*.log
+.env
+.env.*
+!.env.example
+
+# Local notes and editor files
+*.pdf
+.claude/
+.vscode/
+.idea/
