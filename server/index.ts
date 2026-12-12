@@ -98,6 +98,18 @@ socialPublicRoutes(api);
 api.use('*', requireAuth);
 
 // ---------- settings ----------
+// The name and small picture shown in the corner.
+const profile = () => ({ name: '', photo: '', ...JSON.parse(getSetting('profile') ?? '{}') as { name?: string; photo?: string } });
+const withName = () => { const p = profile(); return { ...p, name: p.name || 'Shivam' }; };
+api.get('/profile', sessionOnly, c => c.json(withName()));
+api.put('/profile', sessionOnly, async c => {
+  const b = await parse(c, z.object({ name: z.string().trim().min(1).max(60).optional(),
+    photo: z.string().max(300_000).regex(/^$|^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional() }));
+  if (b instanceof Response) return b;
+  setSetting('profile', JSON.stringify({ ...profile(), ...b }));
+  return c.json(withName());
+});
+
 api.get('/settings', c => c.json({ currency: getSetting('currency') ?? 'INR', today: today() }));
 api.patch('/settings', sessionOnly, async c => {
   const b = await parse(c, z.object({ currency: currency.optional() }));

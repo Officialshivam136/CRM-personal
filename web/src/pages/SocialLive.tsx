@@ -122,7 +122,7 @@ function ProviderRow({ p, conns, redirectUri, onChange }: { p: Provider; conns: 
           <Label text="Redirect address to register">
             <div className="flex gap-2"><Input readOnly value={redirectUri} onFocus={e => e.target.select()} /><Button type="button" onClick={() => navigator.clipboard.writeText(redirectUri)}><Copy size={14} />Copy</Button></div>
           </Label>
-          {localhostWarn && <p className="text-[13px] text-[#8a5a0a]">Open Shivam-CRM at http://localhost:3100 before connecting, so this address matches the one you register.</p>}
+          {localhostWarn && <p className="text-[13px] text-saffron">Open Shivam-CRM at http://localhost:3100 before connecting, so this address matches the one you register.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <Label text={p.id === 'meta' ? 'App ID' : 'Client ID'}><Input required autoComplete="off" placeholder={p.clientIdHint} value={id} onChange={e => setId(e.target.value)} /></Label>
             <Label text={p.id === 'meta' ? 'App secret' : 'Client secret'}><Input required type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></Label>

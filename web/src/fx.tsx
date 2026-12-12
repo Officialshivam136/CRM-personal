@@ -69,23 +69,27 @@ export function EmptyArt() {
   );
 }
 
-/** Small scene for the top of Today. The sun becomes a moon after 6 pm. */
+/** A little dashboard with a calendar, for the top of Today and the sign-in screen. */
 export function DayArt() {
-  const night = new Date().getHours() >= 18 || new Date().getHours() < 6;
+  const glass = { fill: 'rgb(255 255 255 / .09)', stroke: 'rgb(255 255 255 / .16)' };
+  const line = (x: number, y: number, w: number) => <rect x={x} y={y} width={w} height="5" rx="2.5" fill="rgb(255 255 255 / .22)" />;
   return (
-    <svg viewBox="0 0 220 140" width="220" height="140" aria-hidden className="hidden shrink-0 sm:block">
-      <circle cx="170" cy="36" r="30" fill={night ? '#c7d2fe' : '#fcd34d'} opacity=".28" className="pulse-soft" />
-      <circle cx="170" cy="36" r="18" fill={night ? '#e0e7ff' : '#fbbf24'} />
-      {night && <circle cx="178" cy="30" r="15" fill="#14463f" />}
+    <svg viewBox="0 0 300 190" width="252" height="160" aria-hidden className="hidden shrink-0 lg:block">
       <g className="float">
-        <rect x="24" y="44" width="112" height="76" rx="10" fill="#fff" />
-        <rect x="24" y="44" width="112" height="18" rx="9" fill="#e3efec" />
-        <circle cx="35" cy="53" r="3" fill="#e8624a" /><circle cx="45" cy="53" r="3" fill="#d9901a" /><circle cx="55" cy="53" r="3" fill="#22c55e" />
-        {[[38, 30, '#4a6fa5'], [58, 44, '#8b5cf6'], [78, 24, '#d9901a'], [98, 36, '#0f4c45']].map(([x, h, c], i) =>
-          <rect key={i} x={x as number} y={110 - (h as number)} width="13" height={h as number} rx="3" fill={c as string} className="grow" style={{ animationDelay: `${.25 + i * .1}s` }} />)}
+        <rect x="40" y="35" width="200" height="130" rx="10" {...glass} />
+        <circle cx="52" cy="46" r="3" fill="#f87171" /><circle cx="62" cy="46" r="3" fill="#fbbf24" /><circle cx="72" cy="46" r="3" fill="#4ade80" />
+        <rect x="50" y="60" width="58" height="96" rx="6" {...glass} />{[72, 90, 108].map((y, i) => <g key={y}><circle cx="61" cy={y} r="4" fill={i ? 'rgb(255 255 255 / .3)' : '#fbbf24'} />{line(70, y - 2.5, 30)}</g>)}
+        <rect x="118" y="60" width="112" height="42" rx="6" {...glass} /><circle cx="134" cy="81" r="8" fill="rgb(255 255 255 / .2)" />{line(148, 74, 64)}{line(148, 85, 44)}
+        <rect x="118" y="110" width="112" height="46" rx="6" {...glass} />{[[128, 24, '#57c9b0'], [146, 34, '#8b5cf6'], [164, 16, '#efaa3c'], [182, 28, '#57c9b0'], [200, 38, '#8b5cf6']].map(([x, h, c], i) =>
+          <rect key={i} x={x as number} y={150 - (h as number)} width="11" height={h as number} rx="2" fill={c as string} className="grow" style={{ animationDelay: `${.25 + i * .1}s` }} />)}
       </g>
-      <g className="float late"><rect x="128" y="86" width="62" height="34" rx="10" fill="#22c55e" /><path d="m140 103 6 6 11-12" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /><path d="M163 100h17M163 108h11" stroke="#fff" strokeWidth="3" strokeLinecap="round" /></g>
-      <text x="6" y="40" fontSize="18" className="twinkle">✨</text><text x="196" y="82" fontSize="14" className="twinkle late">✨</text>
+      <g className="float late">
+        <rect x="208" y="14" width="76" height="70" rx="8" fill="#1d5c4e" stroke="rgb(255 255 255 / .2)" /><rect x="208" y="14" width="76" height="17" rx="8" fill="#5fc2a4" />
+        <path d="M225 9v11M267 9v11" stroke="#d1fae5" strokeWidth="4" strokeLinecap="round" />
+        {[0, 1, 2].flatMap(r => [0, 1, 2, 3].map(c => <rect key={r + '-' + c} x={218 + c * 15} y={39 + r * 13} width="9" height="8" rx="2" fill={r === 1 && c === 2 ? '#4ade80' : 'rgb(255 255 255 / .28)'} />))}
+      </g>
+      <g className="float"><rect x="178" y="142" width="96" height="36" rx="9" fill="#1b4a40" stroke="rgb(255 255 255 / .2)" /><circle cx="195" cy="160" r="10" fill="#22c55e" /><path d="m190 160 4 4 6-8" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />{line(212, 153, 46)}{line(212, 163, 32)}</g>
+      <path d="m20 70 3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#fbbf24" className="twinkle" /><circle cx="290" cy="112" r="4" fill="#5fc2a4" className="twinkle late" />
     </svg>
   );
 }

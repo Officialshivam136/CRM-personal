@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, LayoutGrid, List, Plus, Search } from 'lucide-react';
@@ -18,10 +18,11 @@ const Prio = ({ p }: { p: Priority }) => p === 'High' ? <span className="text-[1
 
 export default function Items() {
   const qc = useQueryClient();
+  const [adding, setAdding] = useState(false);
   const [sp, setSp] = useSearchParams();
+  useEffect(() => { if (!sp.has('new')) return; setAdding(true); const n = new URLSearchParams(sp); n.delete('new'); setSp(n, { replace: true }); }, [sp, setSp]);
   const [q, setQ] = useState(''), [type, setType] = useState(''), [status, setStatus] = useState('');
   const [view, setView] = useState<'board' | 'list'>((localStorage.getItem('view') as any) || 'board');
-  const [adding, setAdding] = useState(false);
   const types = useQuery({ queryKey: ['types'], queryFn: () => api<ItemType[]>('/types') });
   const items = useQuery({ queryKey: ['items'], queryFn: () => api<Item[]>('/items') });
   const tmap = useMemo(() => Object.fromEntries((types.data ?? []).map(t => [t.id, t])), [types.data]);

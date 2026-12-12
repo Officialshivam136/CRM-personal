@@ -18,7 +18,16 @@
   --color-saffron-soft: #fbf0dc;
   --color-brick: #b3382c;
   --color-brick-soft: #f8e5e2;
+  --color-side: #ffffff;
 }
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-chalk: #0a1513; --color-paper: #111f1c; --color-side: #0d1a17; --color-ink: #eaf2f0; --color-slate: #94a8a3; --color-line: #213531; --color-wash: #19302b;
+  --color-pine: #57c9b0; --color-pine-soft: #163630; --color-saffron: #efaa3c; --color-saffron-soft: #38290f; --color-brick: #f0796a; --color-brick-soft: #3d1f1b;
+}
+:root[data-theme="dark"] .bg-pine.text-white { color: #05211b; }
+:root[data-theme="dark"] main .title-ico { filter: brightness(.78) saturate(.9); }
 
 html, body, #root { height: 100%; }
 body { background: var(--color-chalk); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5;
@@ -37,8 +46,8 @@ dialog::backdrop { background: rgb(12 26 24 / .45); }
 @media print { .no-print { display: none !important; } body { background: #fff; } }
 
 /* ---------- colour and motion ---------- */
-body { background: radial-gradient(900px 500px at 100% 0%, #e7f3ef 0%, transparent 60%), radial-gradient(700px 500px at 30% 100%, #fdf3e1 0%, transparent 60%), var(--color-chalk); background-attachment: fixed; }
-main { background-image: radial-gradient(rgb(15 76 69 / .07) 1px, transparent 1px); background-size: 22px 22px; }
+body { background: radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, #2aa183 9%, transparent), transparent 60%), radial-gradient(700px 500px at 30% 100%, color-mix(in srgb, #d9901a 8%, transparent), transparent 60%), var(--color-chalk); background-attachment: fixed; }
+main { background-image: radial-gradient(color-mix(in srgb, var(--color-pine) 9%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
 
 /* Cards light up under the pointer and lift a little. */
 main .border.bg-paper:not(button, input, select, textarea, a) {
@@ -56,7 +65,7 @@ dialog::backdrop { backdrop-filter: blur(3px); }
 
 .nav-ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; transition: transform .2s; }
 .title-ico { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; font-size: 27px; box-shadow: 0 8px 18px -8px rgb(12 26 24 / .35); }
-.hero { position: relative; overflow: hidden; color: #fff; background: linear-gradient(120deg, #0c1a18, #0f4c45 55%, #14705c); }
+.hero { position: relative; overflow: hidden; color: #fff; background: linear-gradient(115deg, #0c1c19, #0f3f39 55%, #125445); border: 1px solid rgb(255 255 255 / .1); }
 .hero::before, .hero::after { content: ''; position: absolute; width: 320px; height: 320px; border-radius: 50%; filter: blur(60px); opacity: .45; }
 .hero::before { background: #d9901a; top: -170px; right: 18%; }
 .hero::after { background: #6366f1; bottom: -200px; left: 8%; }
@@ -86,4 +95,6 @@ dialog::backdrop { backdrop-filter: blur(3px); }
 @keyframes stretch { from { transform: scaleX(0); } }
 @keyframes jitter { 20% { transform: rotate(-12deg) scale(1.1); } 40% { transform: rotate(10deg) scale(1.1); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(3deg); } }
 @keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
-@media print { body, main { background: #fff; } }
+.menu { animation: pop .14s ease-out; }
+/* Printed pages are always light. */
+@media print { :root[data-theme="dark"] { color-scheme: light; --color-paper: #fff; --color-ink: #15201e; --color-slate: #5b6b68; --color-line: #dce2e0; --color-wash: #e9eeec; --color-pine: #0f4c45; --color-pine-soft: #e3efec; } body, main { background: #fff; } }

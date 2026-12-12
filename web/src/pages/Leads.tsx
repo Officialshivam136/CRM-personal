@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, Mail, MessageCircle, Plus, Search } from 'lucide-react';
@@ -41,6 +41,14 @@ export default function Leads() {
   const [writing, setWriting] = useState<{ lead: Item; channel: Channel; extra?: string } | null>(null), [checking, setChecking] = useState<Item | null>(null);
   const message = (lead: Item, channel: Channel) => setWriting({ lead, channel });
   const [tab, setTab] = useState<'pipeline' | 'list' | 'finder'>(sp.has('connected') || sp.has('error') ? 'finder' : 'pipeline');
+  // The Create menu and Today link here with what to open.
+  useEffect(() => {
+    if (!['new', 'import', 'find'].some(k => sp.has(k))) return;
+    if (sp.has('new')) setAdding(true);
+    if (sp.has('import')) setImporting(true);
+    if (sp.has('find')) setTab('finder');
+    const n = new URLSearchParams(sp); ['new', 'import', 'find'].forEach(k => n.delete(k)); setSp(n, { replace: true });
+  }, [sp, setSp]);
   const types = useQuery({ queryKey: ['types'], queryFn: () => api<ItemType[]>('/types') });
   const items = useQuery({ queryKey: ['items'], queryFn: () => api<Item[]>('/items') });
   const currency = useQuery({ queryKey: ['settings'], queryFn: () => api<{ currency: string }>('/settings') }).data?.currency ?? 'INR';
