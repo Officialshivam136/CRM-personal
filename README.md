@@ -118,3 +118,42 @@ CRM (`http://localhost:3100/api/social/callback`). Enter the client ID and secre
 The CRM is one long-running process with a database file, so it needs a server with a persistent disk. GitHub Pages,
 Vercel and Workers will not run it. A `Dockerfile` and a `fly.toml` for [Fly.io](https://fly.io) are included.
 Run a single instance, set `PUBLIC_URL` and `SETUP_TOKEN`, and turn on two-factor login.
+
+### Lead import, lead finder and downloads
+
+- **Import Google Sheet:** share the sheet as "Anyone with the link" and paste its link. The first row needs headings
+  including Name or Business. Existing leads are skipped.
+- **Find new leads:** pick a city and kind of business. Listings come from OpenStreetMap (© OpenStreetMap contributors),
+  and contact details from each business's own website; unpublished details stay blank. It can run daily while the computer is on.
+- **Gemini (optional):** an API key with billing enabled lets the finder use Gemini web search.
+- **Google Sheet per search:** enable the **Google Sheets API** in your Google project, then **Connect Google Sheets**.
+  The CRM asks only for access to the files it creates.
+- **Download PDF / CSV:** all leads, or the leads from one search. PDF uses Microsoft Edge or Chrome on this computer.
+
+### Messaging leads and backups
+
+- **WhatsApp / Email buttons:** open a ready-written message in WhatsApp or Gmail. You read it and press send. The lead
+  moves to Contacted with a follow-up in 3 days (untick the box to skip that).
+- **Backups:** one copy a day in `data/backups` (last 14 kept), with an optional second folder in **Settings**.
+  To restore: stop the CRM, replace `data/shivam-crm.db` with a backup copy, delete any `shivam-crm.db-wal` and
+  `shivam-crm.db-shm` next to it, and start again. The second folder has no `data/.secret`: keep your own copy of that
+  file somewhere safe, or connected accounts and two-factor login won't open after a restore.
+
+### Quotations, payments, income and site watch
+
+- **Quotations:** price services, print or save as PDF, then **Make invoice** when the client agrees.
+- **UPI QR:** add your UPI ID in **Settings**; unpaid rupee invoices then print with a scan-to-pay code.
+- **Remind:** on **Invoices**, open a ready-written payment reminder in WhatsApp or Gmail.
+- **Today:** follow-ups that are due have WhatsApp and Email buttons.
+- **Income:** paid amounts by month, what is waiting, and which services earn most.
+- **Check website:** on a lead, a quick read of their home page with points you can put in your message.
+- **Site watch (Hosting):** every 6 hours while the CRM runs, checks that sites in your items and hosting accounts are up and
+  warns before an SSL certificate (14 days) or domain (30 days) runs out. Domain names are looked up through rdap.org.
+
+### AI message drafts and phone access
+
+- **Write with Gemini / Claude:** in the message box, pick a language and get a draft. Only the business name, city,
+  service and website notes are sent to the AI. Uses your own key; check the text before sending.
+- **Phone:** turn on two-factor login, then **Settings → Use on your phone**. Install Tailscale on both devices and run
+  `tailscale serve --bg 3100`. Vault, mail, access keys and security settings stay on the computer. Never use
+  `tailscale funnel`, which would make the CRM public.

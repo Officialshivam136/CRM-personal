@@ -32,6 +32,8 @@ function General() {
           <Button variant="primary">Change password</Button>
         </form></section>
       <TwoFactor />
+      <Backups />
+      <Phone />
     </div>
   );
 }
@@ -52,9 +54,52 @@ function BusinessDetails() {
         <Label text="Address"><Textarea rows={2} value={d.address} onChange={set('address')} /></Label>
         <div className="grid grid-cols-2 gap-3"><Label text="Email"><Input value={d.email} onChange={set('email')} /></Label><Label text="Phone"><Input value={d.phone} onChange={set('phone')} /></Label></div>
         <Label text="GSTIN or tax ID"><Input value={d.taxId} onChange={set('taxId')} /></Label>
-        <Label text="Payment details (UPI ID, bank account)"><Textarea rows={3} value={d.payment} onChange={set('payment')} /></Label>
+        <Label text="UPI ID, for a QR code on rupee invoices"><Input placeholder="name@bank" value={d.upi} onChange={set('upi')} /></Label>
+        <Label text="Other payment details (bank account)"><Textarea rows={3} value={d.payment} onChange={set('payment')} /></Label>
         <div className="flex items-center gap-3"><Button variant="primary">Save details</Button>{msg && <span role="status" className="text-[13px] text-slate">{msg}</span>}</div>
       </form></section>);
+}
+
+type Backup = { folder: string; second: string; last: string; count: number; error: string };
+function Backups() {
+  const qc = useQueryClient();
+  const b = useQuery({ queryKey: ['backups'], queryFn: () => api<Backup>('/backups') }).data;
+  const [draft, setDraft] = useState<string | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  if (!b) return null;
+  const act = async (fn: () => Promise<Backup>, ok: string) => { setBusy(true); setMsg('');
+    try { const r = await fn(); qc.setQueryData(['backups'], r); setDraft(null); setMsg(r.error || ok); } catch (x) { setMsg(errMsg(x)); } setBusy(false); };
+  return (
+    <section className="mt-10"><h2 className="mb-1 text-[15px] font-semibold">Backups</h2>
+      <p className="mb-3 text-[13px] text-slate">A copy of your data is saved every day the CRM runs, and the last 14 are kept in <code className="break-all">{b.folder}</code>. {b.last ? `Last backup: ${new Date(b.last).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'No backup yet.'}</p>
+      {b.error && <p role="alert" className="mb-3 text-[13px] text-brick">{b.error}</p>}
+      <form onSubmit={e => { e.preventDefault(); act(() => api<Backup>('/backups/folder', 'PUT', { folder: draft ?? b.second }), 'Saved.'); }} className="space-y-3">
+        <Label text="Second folder (another drive or a synced folder), optional"><Input placeholder="E:\\CRM-backups" value={draft ?? b.second} onChange={e => setDraft(e.target.value)} /></Label>
+        <p className="text-[13px] text-slate">The first folder is on the same disk as the CRM, so a second place protects you if that disk fails. It gets the database only, not the key file that unlocks connected accounts.</p>
+        <div className="flex flex-wrap items-center gap-2"><Button variant="primary" disabled={busy}>Save folder</Button>
+          <Button type="button" disabled={busy} onClick={() => act(() => api<Backup>('/backups', 'POST'), 'Backed up.')}>Back up now</Button>
+          {msg && <span role="status" className="text-[13px] text-slate">{msg}</span>}</div>
+      </form></section>);
+}
+
+function Phone() {
+  const qc = useQueryClient();
+  // Refetched with the two-factor status, which this depends on.
+  const st = useQuery({ queryKey: ['2fa', 'phone'], queryFn: () => api<{ on: boolean; twoFactor: boolean }>('/phone'), retry: false }).data;
+  const [err, setErr] = useState('');
+  if (!st) return null;
+  const set = async (on: boolean) => { setErr(''); try { qc.setQueryData(['2fa', 'phone'], await api('/phone', 'PUT', { on })); } catch (x) { setErr(errMsg(x)); } };
+  return (
+    <section className="mt-10"><h2 className="mb-1 text-[15px] font-semibold">Use on your phone</h2>
+      <p className="mb-3 text-[13px] text-slate">Through Tailscale, a private network between your own devices. The vault, mail, access keys and security settings stay on this computer.</p>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={st.on} disabled={!st.twoFactor} onChange={e => set(e.target.checked)} />Allow my phone to open the CRM</label>
+      {!st.twoFactor && <p className="mt-2 text-[13px] text-slate">Turn on two-factor login above first.</p>}
+      {err && <p role="alert" className="mt-2 text-brick">{err}</p>}
+      <ol className="mt-3 list-decimal space-y-1 pl-5 text-[13px] text-slate">
+        <li>Install Tailscale on this computer and on your phone, and sign in with the same account on both.</li>
+        <li>On this computer run <code>tailscale serve --bg 3100</code> and follow its link to allow HTTPS.</li>
+        <li>Open the https address it prints on your phone. This computer must be on.</li>
+        <li>Never use “tailscale funnel”: that would put the CRM on the public internet.</li>
+      </ol></section>);
 }
 
 function TwoFactor() {

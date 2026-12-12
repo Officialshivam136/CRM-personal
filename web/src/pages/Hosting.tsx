@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ExternalLink, RefreshCw, Search } from 'lucide-react';
 import { api, type DeployRequest } from '../api';
 import { Approvals } from '../Approvals';
+import Watch from './Watch';
 import { Button, Empty, Input, PageTitle, Select, cx, errMsg } from '../ui';
 
 type Integration = { provider: 'vercel' | 'cloudflare'; name: string; connected: boolean; label: string; lastSyncAt: string | null; lastError: string; warnings: string[]; syncing: boolean };
@@ -59,6 +60,7 @@ export default function Hosting() {
           <RefreshCw size={14} className={cx((sync.isPending || data?.integrations.some(i => i.syncing)) && 'animate-spin')} />Sync now</Button> : undefined} />
 
       <Approvals items={pending} />
+      <Watch />
       {note && <p role="status" className="mb-4 rounded-md bg-wash px-3 py-2 text-[13.5px]">{note}</p>}
       <section className="mb-8 divide-y divide-line rounded-lg border border-line bg-paper" aria-label="Connections">
         {data?.integrations.map(i => <Connection key={i.provider} i={i} onChange={() => { qc.invalidateQueries({ queryKey: ['hosting'] }); }} />)}

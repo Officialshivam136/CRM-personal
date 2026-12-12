@@ -14,6 +14,12 @@ import { socialIssues, socialPublicRoutes, socialRoutes, startSocialScheduler } 
 import { mailRoutes } from './mail.ts';
 import { businessRoutes } from './business.ts';
 import { assistantRoutes } from './assistant.ts';
+import { leadRoutes, startLeadScheduler } from './leads.ts';
+import { backupRoutes, startBackupScheduler } from './backup.ts';
+import { quoteRoutes } from './quotes.ts';
+import { draftRoutes } from './draft.ts';
+import { isRemote, phoneRoutes, remoteGate } from './phone.ts';
+import { siteIssues, startWatchScheduler, watchRoutes } from './watch.ts';
 import { twoFactorEnabled, twoFactorRoutes, verifySecondFactor } from './twofactor.ts';
 import { timingSafeEqual } from 'node:crypto';
 import { hostingIssues, hostingRoutes, pendingDeploys, startScheduler } from './hosting.ts';
@@ -32,7 +38,7 @@ const date = z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const CURRENCIES = ['INR', 'USD'] as const;
 const currency = z.enum(CURRENCIES);
 const PRIORITIES = ['Low', 'Medium', 'High'] as const;
-const COMM_KINDS = ['Call', 'Email', 'Meeting'] as const;
+const COMM_KINDS = ['Call', 'Email', 'WhatsApp', 'Meeting'] as const;
 const INV_STATUSES = ['Draft', 'Sent', 'Paid'] as const;
 
 type Row = Record<string, any>;
@@ -60,7 +66,8 @@ const parse = async <T extends z.ZodTypeAny>(c: any, schema: T): Promise<z.infer
 // ---------- auth routes (open) ----------
 const api = new Hono<{ Variables: { auth: Auth } }>();
 const SETUP_TOKEN = process.env.SETUP_TOKEN ?? '';
-api.get('/auth/status', c => c.json({ configured: isConfigured(), authenticated: !!resolveAuth(c), setupToken: !isConfigured() && !!SETUP_TOKEN }));
+api.use('*', remoteGate);
+api.get('/auth/status', c => c.json({ configured: isConfigured(), authenticated: !!resolveAuth(c), remote: isRemote(c), setupToken: !isConfigured() && !!SETUP_TOKEN }));
 api.post('/auth/setup', async c => {
   if (isConfigured()) return bad(c, 'Already set up', 409);
   const b = await parse(c, z.object({ password: z.string().min(10).max(200), setupToken: z.string().max(200).optional() }));
@@ -231,6 +238,7 @@ api.post('/items/:id/invoices', async c => {
   const id = randomUUID();
   run('INSERT INTO invoices(id,item_id,number,issue_date,due_date,status,currency,notes,lines,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
     id, r.id, 'INV-' + String(n).padStart(4, '0'), today(), b.dueDate ?? '', b.status ?? 'Draft', b.currency ?? getSetting('currency'), b.notes ?? '', JSON.stringify(b.lines), now());
+  if (b.status === 'Paid') run('UPDATE invoices SET paid_at=? WHERE id=?', today(), id);
   audit(c.get('auth').actor, 'invoice.create', r.id);
   return c.json(toInvoice(one('SELECT * FROM invoices WHERE id=?', id)!), 201);
 });
@@ -238,6 +246,7 @@ api.put('/invoices/:id', async c => {
   const inv = one('SELECT * FROM invoices WHERE id=?', c.req.param('id')); if (!inv) return bad(c, 'Invoice not found', 404);
   const b = await parse(c, invInput); if (b instanceof Response) return b;
   run('UPDATE invoices SET currency=?,due_date=?,status=?,notes=?,lines=? WHERE id=?', b.currency, b.dueDate, b.status, b.notes, JSON.stringify(b.lines), inv.id);
+  run('UPDATE invoices SET paid_at=? WHERE id=?', b.status === 'Paid' ? inv.paid_at || today() : '', inv.id);
   audit(c.get('auth').actor, 'invoice.update', inv.number);
   return c.json(toInvoice(one('SELECT * FROM invoices WHERE id=?', inv.id)!));
 });
@@ -264,7 +273,7 @@ api.get('/dashboard', c => {
       subtitle: [types[i.typeId], i.client].filter(Boolean).join(' · '), itemId: i.id, overdue: i.nextFollowUp < t })),
     ...invs.filter(i => i.due_date).map(i => ({ kind: 'invoice' as const, date: i.due_date, title: `${i.number} · ${i.client}`,
       subtitle: `${i.currency} ${invoiceTotal(JSON.parse(i.lines)).toLocaleString('en-IN')} unpaid`, itemId: i.item_id, overdue: i.due_date < t })),
-    ...(isYou ? vaultReminders().map(r => ({ kind: 'reminder' as const, date: r.date, title: r.label, subtitle: 'Finance vault', itemId: '', link: '/vault', overdue: r.date < t })) : []),
+    ...(isYou && !isRemote(c) ? vaultReminders().map(r => ({ kind: 'reminder' as const, date: r.date, title: r.label, subtitle: 'Finance vault', itemId: '', link: '/vault', overdue: r.date < t })) : []),
   ].sort((a, b) => a.date.localeCompare(b.date));
   const needs = events.filter(e => e.date <= t), week = events.filter(e => e.date > t && e.date <= weekEnd);
   const outstanding: Record<string, number> = {};
@@ -272,7 +281,7 @@ api.get('/dashboard', c => {
   const byType = q('SELECT id,name,stages FROM types ORDER BY position').map(ty => ({ typeId: ty.id, name: ty.name,
     stages: JSON.parse(ty.stages).map((s: string) => ({ stage: s, count: items.filter(i => i.typeId === ty.id && i.status === s).length })) }));
   const attention = items.filter(i => i.status === 'Attention').map(i => ({ id: i.id, name: i.name, type: types[i.typeId] }));
-  return c.json({ today: t, needs, week, outstanding, byType, attention, hosting: [...hostingIssues(), ...socialIssues()], approvals: pendingDeploys(), totalItems: items.length });
+  return c.json({ today: t, needs, week, outstanding, byType, attention, hosting: [...hostingIssues(), ...socialIssues(), ...(isYou ? siteIssues() : [])], approvals: pendingDeploys(), totalItems: items.length });
 });
 
 // ---------- access keys + audit (session only) ----------
@@ -299,6 +308,12 @@ socialRoutes(api);
 mailRoutes(api);
 businessRoutes(api);
 assistantRoutes(api, app);
+leadRoutes(api);
+backupRoutes(api);
+quoteRoutes(api);
+watchRoutes(api);
+draftRoutes(api);
+phoneRoutes(api);
 app.route('/api', api);
 app.notFound(c => c.req.path.startsWith('/api/') ? c.json({ error: 'Not found' }, 404) : spa(c));
 app.onError((e, c) => { console.error(e); return c.json({ error: 'Something went wrong on the server' }, 500); });
@@ -319,6 +334,9 @@ function spa(c: any) {
 const port = Number(process.env.PORT ?? 3100);
 startScheduler();
 startSocialScheduler();
+startLeadScheduler();
+startBackupScheduler();
+startWatchScheduler();
 // Local runs bind to this computer only. In a container set HOST=0.0.0.0 (the host's proxy is then the only way in).
 const hostname = process.env.HOST ?? '127.0.0.1';
 serve({ fetch: app.fetch, port, hostname }, () => console.log(`Shivam-CRM running at ${process.env.PUBLIC_URL ?? `http://localhost:${port}`}`));

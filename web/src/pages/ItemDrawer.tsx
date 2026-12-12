@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
-import { api, fmtDate, invoiceTotal, money, todayStr, type Currency, type InvLine, type Invoice, type ItemDetail, type ItemType, type Service } from '../api';
+import { api, fmtDate, invoiceTotal, money, todayStr, type Currency, type InvLine, type Invoice, type ItemDetail, type ItemType, type Quote, type Service } from '../api';
 import { Button, Input, Label, Modal, Select, Textarea, errMsg } from '../ui';
 
 export default function ItemDrawer({ id, types, onClose }: { id: string; types: ItemType[]; onClose: () => void }) {
@@ -107,7 +107,7 @@ function CommLog({ it, onChange }: { it: ItemDetail; onChange: () => void }) {
     <section>
       <h3 className="mb-2 text-[15px] font-semibold">Communication log</h3>
       <form onSubmit={add} className="mb-3 grid grid-cols-[110px_1fr] gap-2">
-        <Select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option>Call</option><option>Email</option><option>Meeting</option></Select>
+        <Select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option>Call</option><option>Email</option><option>WhatsApp</option><option>Meeting</option></Select>
         <Input type="date" aria-label="Date" value={date} onChange={e => setDate(e.target.value)} />
         <Input className="col-span-2" aria-label="What was discussed" placeholder="What was discussed?" value={text} onChange={e => setText(e.target.value)} />
         <Button className="col-span-2 justify-self-start" disabled={!text.trim()}>Log entry</Button>
@@ -123,11 +123,12 @@ function CommLog({ it, onChange }: { it: ItemDetail; onChange: () => void }) {
   );
 }
 
-export function InvoiceDialog({ item, inv, onClose, onSaved }: { item: { id: string; client: string }; inv: Invoice | 'new' | null; onClose: () => void; onSaved: () => void }) {
+export function InvoiceDialog({ item, inv, quote, onClose, onSaved }: { item: { id: string; client: string }; inv: Invoice | Quote | 'new' | null; quote?: boolean; onClose: () => void; onSaved: () => void }) {
+  const noun = quote ? 'quotation' : 'invoice', base = quote ? 'quotes' : 'invoices';
   const editing = inv && inv !== 'new' ? inv : null;
   const defCur = useQuery({ queryKey: ['settings'], queryFn: () => api<{ currency: Currency }>('/settings') }).data?.currency ?? 'INR';
   const [lines, setLines] = useState<InvLine[]>([]), [cur, setCur] = useState<Currency>('INR'), [due, setDue] = useState('');
-  const [status, setStatus] = useState<Invoice['status']>('Draft'), [notes, setNotes] = useState(''), [err, setErr] = useState('');
+  const [status, setStatus] = useState<string>('Draft'), [notes, setNotes] = useState(''), [err, setErr] = useState('');
   useEffect(() => {
     if (!inv) return;
     setLines(editing ? editing.lines.map(l => ({ ...l })) : [{ description: '', qty: 1, rate: 0 }]);
@@ -139,10 +140,10 @@ export function InvoiceDialog({ item, inv, onClose, onSaved }: { item: { id: str
   const save = async () => {
     const body = { currency: cur, dueDate: due, status, notes, lines: lines.filter(l => l.description.trim() || l.rate).map(l => ({ ...l, qty: +l.qty || 0, rate: +l.rate || 0 })) };
     if (!body.lines.length) return setErr('Add at least one line.');
-    try { editing ? await api(`/invoices/${editing.id}`, 'PUT', body) : await api(`/items/${item.id}/invoices`, 'POST', body); onSaved(); } catch (e) { setErr(errMsg(e)); }
+    try { editing ? await api(`/${base}/${editing.id}`, 'PUT', body) : await api(`/items/${item.id}/${base}`, 'POST', body); onSaved(); } catch (e) { setErr(errMsg(e)); }
   };
   return (
-    <Modal open={!!inv} onClose={onClose} wide title={editing ? `Edit ${editing.number}` : `New invoice for ${item.client}`}>
+    <Modal open={!!inv} onClose={onClose} wide title={editing ? `Edit ${editing.number}` : `New ${noun} for ${item.client}`}>
       <div className="space-y-3">
         <div className="space-y-2">{lines.map((l, n) => (
           <div key={n} className="grid grid-cols-[1fr_64px_100px_32px] gap-2">
@@ -157,14 +158,14 @@ export function InvoiceDialog({ item, inv, onClose, onSaved }: { item: { id: str
         </div>
         <div className="grid grid-cols-3 gap-3">
           <Label text="Currency"><Select value={cur} onChange={e => setCur(e.target.value as Currency)}><option value="INR">INR (₹)</option><option value="USD">USD ($)</option></Select></Label>
-          <Label text="Due date"><Input type="date" value={due} onChange={e => setDue(e.target.value)} /></Label>
-          <Label text="Status"><Select value={status} onChange={e => setStatus(e.target.value as any)}><option>Draft</option><option>Sent</option><option>Paid</option></Select></Label>
+          <Label text={quote ? 'Valid until' : 'Due date'}><Input type="date" value={due} onChange={e => setDue(e.target.value)} /></Label>
+          <Label text="Status"><Select value={status} onChange={e => setStatus(e.target.value)}>{(quote ? ['Draft', 'Sent', 'Accepted', 'Declined'] : ['Draft', 'Sent', 'Paid']).map(x => <option key={x}>{x}</option>)}</Select></Label>
         </div>
-        <Label text="Notes shown on the invoice"><Textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></Label>
+        <Label text={`Notes shown on the ${noun}`}><Textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></Label>
         {err && <p role="alert" className="text-brick">{err}</p>}
         <div className="flex justify-between pt-1">
-          {editing ? <Button variant="danger" onClick={async () => { if (confirm(`Delete ${editing.number}?`)) { await api(`/invoices/${editing.id}`, 'DELETE'); onSaved(); } }}>Delete</Button> : <span />}
-          <div className="flex gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save invoice</Button></div>
+          {editing ? <Button variant="danger" onClick={async () => { if (confirm(`Delete ${editing.number}?`)) { await api(`/${base}/${editing.id}`, 'DELETE'); onSaved(); } }}>Delete</Button> : <span />}
+          <div className="flex gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save {noun}</Button></div>
         </div>
       </div>
     </Modal>

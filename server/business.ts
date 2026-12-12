@@ -13,8 +13,9 @@ const serviceInput = z.object({
 const business = z.object({
   name: z.string().max(160), address: z.string().max(600), email: z.string().max(160), phone: z.string().max(60),
   taxId: z.string().max(60), payment: z.string().max(800),
+  upi: z.string().trim().regex(/^$|^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.-]+$/).default(''),
 });
-const emptyBusiness = { name: '', address: '', email: '', phone: '', taxId: '', payment: '' };
+const emptyBusiness = { name: '', address: '', email: '', phone: '', taxId: '', payment: '', upi: '' };
 const toService = (r: Row) => ({ id: r.id, name: r.name, description: r.description, price: r.price, currency: r.currency, unit: r.unit, active: !!r.active });
 
 export function businessRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
@@ -37,13 +38,14 @@ export function businessRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
   });
   api.delete('/services/:id', c => { db.prepare('DELETE FROM services WHERE id=?').run(c.req.param('id')); audit(c.get('auth').actor, 'service.delete', c.req.param('id')); return c.json({ ok: true }); });
 
-  api.get('/invoices', c => c.json((db.prepare('SELECT i.*, it.name item_name, it.client FROM invoices i JOIN items it ON it.id=i.item_id ORDER BY i.number DESC').all() as Row[])
+  api.get('/invoices', c => c.json((db.prepare('SELECT i.*, it.name item_name, it.client, it.custom FROM invoices i JOIN items it ON it.id=i.item_id ORDER BY i.number DESC').all() as Row[])
     .map(r => ({ id: r.id, itemId: r.item_id, number: r.number, issueDate: r.issue_date, dueDate: r.due_date, status: r.status, currency: r.currency,
-      notes: r.notes, lines: JSON.parse(r.lines), client: r.client, itemName: r.item_name }))));
+      notes: r.notes, lines: JSON.parse(r.lines), client: r.client, itemName: r.item_name, paidAt: r.paid_at,
+      phone: JSON.parse(r.custom).phone ?? '', email: JSON.parse(r.custom).email ?? '' }))));
 
   api.get('/business', c => c.json({ ...emptyBusiness, ...JSON.parse(getSetting('business') ?? '{}') }));
   api.put('/business', sessionOnly, async c => {
-    const b = await body(c, business); if (!b.success) return bad(c, 'One of the fields is too long');
+    const b = await body(c, business); if (!b.success) return bad(c, b.error.issues[0]?.path[0] === 'upi' ? 'A UPI ID looks like name@bank' : 'One of the fields is too long');
     setSetting('business', JSON.stringify(b.data)); audit('you', 'business.update'); return c.json({ ok: true });
   });
 }

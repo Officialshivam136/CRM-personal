@@ -13,6 +13,9 @@ import { audit, sessionOnly, type Auth } from './auth.ts';
 
 const MODEL = process.env.CLAUDE_MODEL ?? 'claude-opus-5-5';
 
+export const CLAUDE_MODEL = MODEL;
+export const anthropicKey = () => savedKey();
+export const claudeReady = () => !!credentialSource();
 const savedKey = () => { const v = getSetting('anthropic_key'); return v ? decrypt(v) : ''; };
 const credentialSource = (): 'saved' | 'computer' | null => {
   if (savedKey()) return 'saved';
@@ -42,7 +45,7 @@ const TOOLS = [
   tool('create_record', 'Create a record. For a lead use typeId "lead".', { typeId: str('Type id'), ...recordFields }, ['typeId', 'name']),
   tool('update_record', 'Change fields on a record. Only send the fields to change.', { id: str('Record id'), ...recordFields }, ['id']),
   tool('log_communication', 'Add a call, email or meeting to a record’s log.',
-    { id: str('Record id'), kind: { type: 'string', enum: ['Call', 'Email', 'Meeting'] }, text: str('What was discussed'), date: str('YYYY-MM-DD, defaults to today') }, ['id', 'kind', 'text']),
+    { id: str('Record id'), kind: { type: 'string', enum: ['Call', 'Email', 'WhatsApp', 'Meeting'] }, text: str('What was discussed'), date: str('YYYY-MM-DD, defaults to today') }, ['id', 'kind', 'text']),
   tool('create_invoice', 'Create a draft invoice on a record that has a client.',
     { id: str('Record id'), currency: { type: 'string', enum: ['INR', 'USD'] }, dueDate: str('YYYY-MM-DD'), notes: str('Shown on the invoice'),
       lines: { type: 'array', items: { type: 'object', properties: { description: { type: 'string' }, qty: { type: 'number' }, rate: { type: 'number' } }, required: ['description', 'qty', 'rate'], additionalProperties: false } } },

@@ -41,7 +41,7 @@ export function StageDot({ stage }: { stage: string }) {
 
 export function PageTitle({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div><h1 className="serif text-[38px] leading-none">{title}</h1>{sub && <p className="mt-2 text-slate">{sub}</p>}</div>{action}
     </div>
   );

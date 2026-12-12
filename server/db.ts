@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS hosted_sites (
 `);
 export const dataDir = dirname(file);
 
+// The day an invoice was marked paid, for the income report.
+if (!db.prepare('PRAGMA table_info(invoices)').all().some((c: any) => c.name === 'paid_at')) db.exec("ALTER TABLE invoices ADD COLUMN paid_at TEXT NOT NULL DEFAULT ''");
+
 // Social accounts are ordinary items of a built-in type, so they get boards, reminders and Claude access for free.
 db.prepare('INSERT OR IGNORE INTO types(id,name,position,stages,fields,invoiceable) VALUES(?,?,?,?,?,0)').run(
   'social-account', 'Social account', 90, JSON.stringify(['Active', 'Attention', 'Dormant']),

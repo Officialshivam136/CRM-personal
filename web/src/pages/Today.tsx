@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Compose, { waNumber, type Channel } from './Outreach';
 import { Link } from 'react-router-dom';
-import { api, fmtDate, money, type Dashboard, type Ev } from '../api';
+import { api, fmtDate, money, type Dashboard, type Ev, type Item } from '../api';
 import { Empty, StageDot, cx } from '../ui';
 import { Approvals } from '../Approvals';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
-function Row({ e, today }: { e: Ev; today: string }) {
+function Row({ e, today, lead, onMessage }: { e: Ev; today: string; lead?: Item; onMessage?: (lead: Item, channel: Channel) => void }) {
+  const ways = lead && e.kind === 'follow-up' ? (['WhatsApp', 'Email'] as const).filter(x => (x === 'WhatsApp' ? waNumber(lead.custom.phone) : lead.custom.email)) : [];
   const label = e.date === today ? 'Today' : e.overdue ? `Overdue since ${fmtDate(e.date)}` : fmtDate(e.date);
   return (
     <li>
@@ -18,12 +21,18 @@ function Row({ e, today }: { e: Ev; today: string }) {
         </span>
         <span className={cx('shrink-0 text-[13px]', e.overdue ? 'text-brick' : 'text-slate')}>{label}</span>
       </Link>
+      {ways.length > 0 && <div className="flex gap-1.5 pb-2 pl-5">{ways.map(x => <button key={x} onClick={() => onMessage!(lead!, x)} aria-label={`${x} ${lead!.name}`}
+        className="h-7 cursor-pointer rounded-md border border-line bg-paper px-2 text-[12.5px] font-medium text-pine hover:border-pine">{x}</button>)}</div>}
     </li>
   );
 }
 
 export default function Today() {
   const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/dashboard') });
+  const items = useQuery({ queryKey: ['items'], queryFn: () => api<Item[]>('/items') });
+  const [writing, setWriting] = useState<{ lead: Item; channel: Channel } | null>(null);
+  const leadOf = (id: string) => items.data?.find(i => i.id === id && i.typeId === 'lead');
+  const message = (lead: Item, channel: Channel) => setWriting({ lead, channel });
   if (isLoading) return <p className="text-slate">Loading…</p>;
   if (error || !data) return <p className="text-brick">Couldn’t load the dashboard. Refresh to try again.</p>;
   const n = data.needs.length, overdue = data.needs.filter(e => e.overdue).length;
@@ -43,7 +52,7 @@ export default function Today() {
       <div className="mt-2 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section aria-labelledby="needs">
           <h2 id="needs" className="mb-1 text-[15px] font-semibold">Due now</h2>
-          {n ? <ul>{data.needs.map((e, i) => <Row key={i} e={e} today={data.today} />)}</ul>
+          {n ? <ul>{data.needs.map((e, i) => <Row key={i} e={e} today={data.today} lead={leadOf(e.itemId)} onMessage={message} />)}</ul>
             : <Empty>You’re clear. Set a follow-up date on any item and it will show up here.</Empty>}
         </section>
         <section aria-labelledby="week">
@@ -56,6 +65,7 @@ export default function Today() {
             </div>)) : <p className="text-slate">Nothing scheduled.</p>}
         </section>
       </div>
+      <Compose target={writing} onClose={() => setWriting(null)} />
 
       <section className="mt-12 border-t border-line pt-8" aria-labelledby="health">
         <h2 id="health" className="mb-5 text-[15px] font-semibold">Portfolio</h2>

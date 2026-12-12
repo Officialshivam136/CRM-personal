@@ -3,13 +3,15 @@ export type FieldDef = { key: string; label: string; kind: 'text' | 'number' | '
 export type ItemType = { id: string; name: string; position: number; stages: string[]; fields: FieldDef[]; invoiceable: boolean };
 export type Item = { id: string; typeId: string; name: string; link: string; status: string; client: string; priority: Priority;
   tags: string[]; notes: string; custom: Record<string, string>; nextFollowUp: string; createdAt: string; updatedAt: string };
-export type Comm = { id: string; kind: 'Call' | 'Email' | 'Meeting'; date: string; text: string };
+export type Comm = { id: string; kind: 'Call' | 'Email' | 'WhatsApp' | 'Meeting'; date: string; text: string };
 export type Currency = 'INR' | 'USD';
 export type InvLine = { description: string; qty: number; rate: number };
 export type Invoice = { id: string; itemId: string; number: string; issueDate: string; dueDate: string; status: 'Draft' | 'Sent' | 'Paid';
-  currency: Currency; notes: string; lines: InvLine[]; client?: string; itemName?: string };
+  currency: Currency; notes: string; lines: InvLine[]; client?: string; itemName?: string; paidAt?: string; phone?: string; email?: string };
+export type Quote = { id: string; itemId: string; number: string; issueDate: string; dueDate: string; status: 'Draft' | 'Sent' | 'Accepted' | 'Declined';
+  currency: Currency; notes: string; lines: InvLine[]; client: string; itemName: string; phone: string; email: string; invoiceId: string; invoiceNumber: string };
 export type Service = { id: string; name: string; description: string; price: number; currency: Currency; unit: string; active: boolean };
-export type Business = { name: string; address: string; email: string; phone: string; taxId: string; payment: string };
+export type Business = { name: string; address: string; email: string; phone: string; taxId: string; payment: string; upi: string };
 export type ItemDetail = Item & { comms: Comm[]; invoices: Invoice[] };
 export type Ev = { kind: 'follow-up' | 'invoice' | 'reminder'; link?: string; date: string; title: string; subtitle: string; itemId: string; overdue: boolean };
 export type Dashboard = { today: string; needs: Ev[]; week: Ev[]; outstanding: Record<string, number>; totalItems: number;

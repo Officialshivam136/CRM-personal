@@ -62,7 +62,8 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   const mutating = !['GET', 'HEAD'].includes(c.req.method);
   if (mutating && a.actor === 'you') {
     const origin = c.req.header('origin');
-    if (origin && new URL(origin).host !== c.req.header('host')) return c.json({ error: 'Bad origin' }, 403);
+    // Behind a private-network proxy the address the browser used may arrive as x-forwarded-host.
+    if (origin && ![c.req.header('host'), c.req.header('x-forwarded-host')].includes(new URL(origin).host)) return c.json({ error: 'Bad origin' }, 403);
   }
   if (mutating && a.scope === 'read') return c.json({ error: 'This key is read-only' }, 403);
   c.set('auth', a);
