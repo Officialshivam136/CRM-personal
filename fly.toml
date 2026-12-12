@@ -1,0 +1,36 @@
+# Shivam-CRM on Fly.io. One machine only: the database is a file on its volume,
+# and the schedulers and the vault's unlocked state live in that one process.
+app = "shivam-crm"          # must be globally unique; `fly launch` will tell you if it's taken
+primary_region = "sin"      # Singapore, closest to India
+
+[build]
+
+[env]
+  PUBLIC_URL = "https://shivam-crm.fly.dev"   # change if your app name differs
+
+[mounts]
+  source = "crm_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+[[http_service.checks]]
+  method = "GET"
+  path = "/api/auth/status"
+  interval = "30s"
+  timeout = "5s"
+  grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
