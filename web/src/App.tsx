@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, Gem, Globe, Landmark, KeyRound, AtSign, Mail as MailIcon, UserPlus, Briefcase, ReceiptText, FileText, ChartColumn, Sparkles, Layers, ListTree, Settings as Cog } from 'lucide-react';
+import { BriefcaseBusiness, CalendarCheck, Gem, Globe, Landmark, KeyRound, AtSign, Mail as MailIcon, UserPlus, Briefcase, ReceiptText, FileText, ChartColumn, Sparkles, Layers, ListTree, Settings as Cog } from 'lucide-react';
 import { api } from './api';
 import { Button, cx, errMsg } from './ui';
 import { useSpotlight } from './fx';
@@ -21,11 +21,13 @@ import Settings from './pages/Settings';
 import InvoiceView from './pages/InvoiceView';
 import Quotes from './pages/Quotes';
 import Reports from './pages/Reports';
+import Jobs from './pages/Jobs';
 
 const nav = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/claude', label: 'Ask Claude', icon: Sparkles },
   { to: '/leads', label: 'Leads', icon: UserPlus },
+  { to: '/jobs', label: 'Job applications', icon: BriefcaseBusiness },
   { to: '/services', label: 'Services', icon: Briefcase },
   { to: '/quotations', label: 'Quotations', icon: FileText },
   { to: '/invoices', label: 'Invoices', icon: ReceiptText },
@@ -86,6 +88,7 @@ export default function App() {
                   <Route path="/" element={<Today />} />
                   <Route path="/claude" element={<Assistant />} />
                   <Route path="/leads" element={<Leads />} />
+                  <Route path="/jobs" element={<Jobs />} />
                   <Route path="/services" element={<Services />} />
                   <Route path="/invoices" element={<Invoices />} />
                   <Route path="/quotations" element={<Quotes />} />

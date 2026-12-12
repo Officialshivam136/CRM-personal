@@ -18,6 +18,7 @@ import { leadRoutes, startLeadScheduler } from './leads.ts';
 import { backupRoutes, startBackupScheduler } from './backup.ts';
 import { quoteRoutes } from './quotes.ts';
 import { draftRoutes } from './draft.ts';
+import { jobRoutes, jobRules } from './jobs.ts';
 import { calendarRoutes, startCalendarScheduler } from './calendar.ts';
 import { isRemote, phoneRoutes, remoteGate } from './phone.ts';
 import { siteIssues, startWatchScheduler, watchRoutes } from './watch.ts';
@@ -191,6 +192,7 @@ api.post('/items', async c => {
   run(`INSERT INTO items(id,type_id,name,link,status,client,priority,tags,notes,custom,next_follow_up,created_at,updated_at)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, b.typeId, b.name, b.link ?? '', status, b.client ?? '', b.priority ?? 'Medium',
     JSON.stringify([...new Set(b.tags ?? [])]), b.notes ?? '', JSON.stringify(b.custom ?? {}), b.nextFollowUp ?? '', ts, ts);
+  if (b.typeId === 'job') jobRules(id, !!b.nextFollowUp);
   audit(c.get('auth').actor, 'item.create', id, b.name);
   return c.json(toItem(one('SELECT * FROM items WHERE id=?', id)!), 201);
 });
@@ -213,6 +215,7 @@ api.patch('/items/:id', async c => {
     custom: JSON.stringify(b.custom ?? JSON.parse(r.custom)), fu: b.nextFollowUp ?? r.next_follow_up };
   run(`UPDATE items SET type_id=?,name=?,link=?,status=?,client=?,priority=?,tags=?,notes=?,custom=?,next_follow_up=?,updated_at=? WHERE id=?`,
     typeId, m.name, m.link, status, m.client, m.priority, m.tags, m.notes, m.custom, m.fu, now(), r.id);
+  if (typeId === 'job' && status !== r.status) jobRules(r.id, b.nextFollowUp !== undefined && b.nextFollowUp !== r.next_follow_up);
   audit(c.get('auth').actor, 'item.update', r.id, Object.keys(b).join(','));
   return c.json(toItem(loadItem(r.id)!));
 });
@@ -326,6 +329,7 @@ backupRoutes(api);
 quoteRoutes(api);
 watchRoutes(api);
 draftRoutes(api);
+jobRoutes(api);
 calendarRoutes(api);
 phoneRoutes(api);
 app.route('/api', api);

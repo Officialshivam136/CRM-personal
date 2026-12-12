@@ -43,7 +43,7 @@ export function StageDot({ stage }: { stage: string }) {
 
 // Each screen's picture and colour, so pages are easy to tell apart.
 export const LOOK: Record<string, [string, string]> = {
-  '/': ['🏠', '#d9f2e6'], '/claude': ['✨', '#ece5fd'], '/leads': ['🎯', '#fde3dd'], '/services': ['🧰', '#fdefd3'], '/quotations': ['📝', '#dde9fb'], '/invoices': ['🧾', '#e3efec'],
+  '/': ['🏠', '#d9f2e6'], '/claude': ['✨', '#ece5fd'], '/leads': ['🎯', '#fde3dd'], '/services': ['🧰', '#fdefd3'], '/jobs': ['💼', '#dde9fb'], '/quotations': ['📝', '#dde9fb'], '/invoices': ['🧾', '#e3efec'],
   '/income': ['💰', '#fdefd3'], '/items': ['📦', '#f3e8dc'], '/hosting': ['🌐', '#d8f0f7'], '/social': ['📣', '#fce1ee'], '/mail': ['📬', '#dde9fb'], '/vault': ['🔐', '#e6e8ee'],
   '/types': ['🗂️', '#f3e8dc'], '/access': ['🔑', '#fdefd3'], '/settings': ['⚙️', '#e6e8ee'],
 };

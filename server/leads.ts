@@ -370,7 +370,7 @@ function selection(runId?: string) {
   return { title: r ? `Leads ${r.day}: ${r.query}` : 'Leads', leads: all.filter(l => ids.has(l.id)) };
 }
 // A leading =, @ or a non-phone +/- would run as a formula when the CSV is opened in a spreadsheet.
-const csvCell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) && !/^\+[\d\s()-]+$/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
+export const csvCell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) && !/^\+[\d\s()-]+$/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
 
 // ---------- outreach ----------
 // Wording for first messages. {name} and {city} are filled in per lead. The CRM never sends; the user does.

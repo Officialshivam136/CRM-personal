@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Camera, ChevronsUpDown, FilePlus2, FileSpreadsheet, LockKeyhole, Moon, Plus, Search, Settings, Sun, Trash2, UserPlus, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Camera, ChevronsUpDown, FilePlus2, FileSpreadsheet, LockKeyhole, Moon, Plus, Search, Settings, Sun, Trash2, UserPlus, type LucideIcon } from 'lucide-react';
 import { api, fmtDate, type Dashboard, type Item } from './api';
 import { cx, errMsg } from './ui';
 
@@ -118,7 +118,7 @@ function Create() {
   const go = useNavigate();
   return (
     <Menu label="Create" className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-paper px-3 text-[13.5px] font-medium hover:border-slate/50" trigger={<><Plus size={16} /><span className="hidden sm:inline">Create</span></>}>
-      {close => ([['New lead', UserPlus, '/leads?new=1'], ['New item', FilePlus2, '/items?new=1'], ['Import Google Sheet', FileSpreadsheet, '/leads?import=1'], ['Find new leads', Search, '/leads?find=1']] as const)
+      {close => ([['New lead', UserPlus, '/leads?new=1'], ['New job application', BriefcaseBusiness, '/jobs?new=1'], ['New item', FilePlus2, '/items?new=1'], ['Import Google Sheet', FileSpreadsheet, '/leads?import=1'], ['Find new leads', Search, '/leads?find=1']] as const)
         .map(([label, icon, to]) => <Choice key={to} icon={icon} onClick={() => { close(); go(to); }}>{label}</Choice>)}
     </Menu>
   );
@@ -139,8 +139,8 @@ function Finder({ pages }: { pages: Page[] }) {
   const has = (...s: (string | undefined)[]) => s.some(x => x?.toLowerCase().includes(want));
   const found = [
     ...pages.filter(p => !want || has(p.label)).map(p => ({ key: p.to, icon: p.icon, title: p.label, note: 'Page', to: p.to })),
-    ...(want ? items.filter(i => has(i.name, i.client, i.custom.phone, i.custom.email, i.custom.city)).slice(0, 8).map(i => ({ key: i.id, icon: i.typeId === 'lead' ? UserPlus : FilePlus2,
-      title: i.name, note: [i.typeId === 'lead' ? 'Lead' : 'Item', i.status, i.custom.city].filter(Boolean).join(' · '), to: `${i.typeId === 'lead' ? '/leads' : '/items'}?open=${i.id}` })) : []),
+    ...(want ? items.filter(i => has(i.name, i.client, i.custom.phone, i.custom.email, i.custom.city)).slice(0, 8).map(i => ({ key: i.id, icon: i.typeId === 'lead' ? UserPlus : i.typeId === 'job' ? BriefcaseBusiness : FilePlus2,
+      title: i.name, note: [i.typeId === 'lead' ? 'Lead' : i.typeId === 'job' ? 'Job' : 'Item', i.status, i.custom.city].filter(Boolean).join(' · '), to: `${i.typeId === 'lead' ? '/leads' : i.typeId === 'job' ? '/jobs' : '/items'}?open=${i.id}` })) : []),
   ];
   const pick = (to: string) => { setOpen(false); go(to); };
   return (

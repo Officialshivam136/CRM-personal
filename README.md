@@ -165,3 +165,10 @@ Run a single instance, set `PUBLIC_URL` and `SETUP_TOKEN`, and turn on two-facto
   the link can read it.
 - **Calendar:** enable the Google Calendar API in your Google project, then **Settings → Connect Google Calendar**.
   Follow-ups appear in a “Shivam-CRM” calendar at 10:00. The CRM can only use calendars it created.
+
+### Job applications
+
+**Job applications** tracks jobs from Saved to Offer or Rejected. Moving one to Applied fills in the date and sets a
+follow-up in 7 days, which shows on Today and in Google Calendar. **Write** prepares a cover letter or follow-up from
+your **About me** text and the pasted job description (a plain template, or Gemini/Claude with your own key). The CRM
+doesn't send or apply anywhere. CSV download included.
