@@ -13,7 +13,7 @@ export const isRemote = (c: Context) => !process.env.PUBLIC_URL
   && (!!c.req.header('x-forwarded-for') || !!c.req.header('x-forwarded-host') || !LOCAL.test(c.req.header('host') ?? 'localhost'));
 const allowed = () => getSetting('phone_access') === 'on' && twoFactorEnabled();
 
-const COMPUTER_ONLY = /^\/(vault|mail|keys|2fa|backups|phone|auth\/password|auth\/setup|assistant\/key|leads\/gemini-key|leads\/sheets)(\/|$)/;
+const COMPUTER_ONLY = /^\/(vault|mail|keys|2fa|backups|phone|auth\/password|auth\/setup|assistant\/key|calendar|leads\/gemini-key|leads\/sheets)(\/|$)/;
 const READ_ONLY = /^\/(hosting|social)(\/|$)/;
 
 export const remoteGate: MiddlewareHandler = async (c, next) => {

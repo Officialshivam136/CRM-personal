@@ -6,7 +6,8 @@ import { Button, Input, Label, Modal, Select, errMsg } from '../ui';
 
 type Config = { city: string; category: string; count: number; website: 'any' | 'without' | 'with'; daily: boolean; hour: number };
 type Run = { id: string; day: string; status: 'running' | 'done' | 'failed'; source: string; query: string; added: number; sheetUrl: string; note: string };
-type Finder = { config: Config; categories: { id: string; label: string }[]; running: boolean; gemini: boolean;
+type Auto = { on: boolean; url: string; at: string; added: number; error: string };
+type Finder = { auto: Auto; config: Config; categories: { id: string; label: string }[]; running: boolean; gemini: boolean;
   sheets: { connected: boolean; googleReady: boolean; redirectUri: string }; lastLink: string; runs: Run[] };
 
 const useFinder = (enabled = true) => useQuery({ queryKey: ['lead-finder'], queryFn: () => api<Finder>('/leads/finder'), enabled,
@@ -93,7 +94,7 @@ export default function LeadFinder() {
 
 export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
-  const saved = useFinder(open).data?.lastLink ?? '';
+  const finder = useFinder(open).data, saved = finder?.lastLink ?? '', auto = finder?.auto;
   const [url, setUrl] = useState<string | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState('');
   const [preview, setPreview] = useState<{ total: number; fresh: number; preview: { name: string; phone: string; email: string }[] } | null>(null);
   const link = url ?? saved;
@@ -106,11 +107,19 @@ export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => v
       else setPreview(r);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
+  const setAuto = async (on: boolean) => {
+    setBusy(true); setErr(''); setDone(''); setPreview(null);
+    try { await api('/leads/sheet-auto', 'PUT', { on, url: link }); ['items', 'dashboard', 'lead-finder'].forEach(k => qc.invalidateQueries({ queryKey: [k] })); }
+    catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+  };
   return (
     <Modal open={open} onClose={close} title="Import from Google Sheet" wide>
       <form onSubmit={e => { e.preventDefault(); go(false); }} className="space-y-3">
         <Label text="Sheet link"><Input autoFocus required placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setUrl(e.target.value); setPreview(null); setDone(''); }} /></Label>
         <p className="text-[13px] text-slate">Share the sheet as “Anyone with the link” (Viewer). The first row needs headings, including Name or Business; Phone, Email, Website, City and others are picked up too. Leads you already have are skipped, so you can import the same sheet again.</p>
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[#0f4c45]" checked={!!auto?.on} disabled={busy || !auto || (!auto.on && !link.trim())} onChange={e => setAuto(e.target.checked)} />Check this sheet every hour and add new rows</label>
+        {auto?.on && <p className="text-[13px] text-slate">{auto.url !== link && <>Checking {auto.url.slice(0, 60)}… Untick and tick again to use this link. </>}
+          {auto.error ? <span className="text-brick">Last check failed: {auto.error}</span> : auto.at && `Last checked ${new Date(auto.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}, ${auto.added} added. New ones show on Today.`}</p>}
         {err && <p role="alert" className="text-brick">{err}</p>}
         {done && <p role="status" className="font-medium text-pine">{done}</p>}
         {preview && <div className="rounded-lg border border-line p-3">

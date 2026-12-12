@@ -33,6 +33,7 @@ function General() {
         </form></section>
       <TwoFactor />
       <Backups />
+      <Calendar />
       <Phone />
     </div>
   );
@@ -79,6 +80,26 @@ function Backups() {
           <Button type="button" disabled={busy} onClick={() => act(() => api<Backup>('/backups', 'POST'), 'Backed up.')}>Back up now</Button>
           {msg && <span role="status" className="text-[13px] text-slate">{msg}</span>}</div>
       </form></section>);
+}
+
+function Calendar() {
+  const qc = useQueryClient();
+  const st = useQuery({ queryKey: ['calendar'], queryFn: () => api<{ connected: boolean; googleReady: boolean; at: string; events: number; error: string }>('/calendar'), retry: false }).data;
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  if (!st) return null;
+  const act = async (fn: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await fn(); await qc.invalidateQueries({ queryKey: ['calendar'] }); } catch (x) { setErr(errMsg(x)); } setBusy(false); };
+  const back = new URLSearchParams(location.search).get('error');
+  return (
+    <section className="mt-10"><h2 className="mb-1 text-[15px] font-semibold">Google Calendar</h2>
+      <p className="mb-3 text-[13px] text-slate">Puts each follow-up in a calendar called “Shivam-CRM” at 10:00, with a reminder on your phone. The CRM can only use calendars it created. Needs the Google Calendar API enabled in your Google project.</p>
+      {st.connected ? <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy} onClick={() => act(() => api('/calendar/sync', 'POST'))}>{busy ? 'Working…' : 'Update now'}</Button>
+          <Button disabled={busy} onClick={() => act(() => api('/calendar', 'DELETE'))}>Disconnect</Button>
+          <span className="text-[13px] text-slate">{st.events} follow-ups in the calendar. Updates every 5 minutes.</span></div>
+        : st.googleReady ? <Button disabled={busy} onClick={() => act(async () => { location.href = (await api<{ url: string }>('/calendar/connect', 'POST')).url; })}>Connect Google Calendar</Button>
+        : <p className="text-[13px] text-slate">Add your Google app under Social first.</p>}
+      {(err || st.error || back) && <p role="alert" className="mt-2 text-brick">{err || st.error || back}</p>}
+    </section>);
 }
 
 function Phone() {

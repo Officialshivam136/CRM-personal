@@ -157,3 +157,11 @@ Run a single instance, set `PUBLIC_URL` and `SETUP_TOKEN`, and turn on two-facto
 - **Phone:** turn on two-factor login, then **Settings → Use on your phone**. Install Tailscale on both devices and run
   `tailscale serve --bg 3100`. Vault, mail, access keys and security settings stay on the computer. Never use
   `tailscale funnel`, which would make the CRM public.
+
+### Automatic sheet leads and Google Calendar
+
+- **Sheet:** Leads → Import Google Sheet → tick **Check this sheet every hour**. New rows become leads with a follow-up
+  for today. A lead you delete stays deleted. The sheet must be shared as “Anyone with the link”, so anyone who has
+  the link can read it.
+- **Calendar:** enable the Google Calendar API in your Google project, then **Settings → Connect Google Calendar**.
+  Follow-ups appear in a “Shivam-CRM” calendar at 10:00. The CRM can only use calendars it created.

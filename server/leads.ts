@@ -117,6 +117,40 @@ async function readSheet(url: string): Promise<Lead[]> {
   }).filter(l => l.name);
 }
 
+// ---------- checking a sheet every hour ----------
+// Every row ever imported is remembered, so a lead that was deleted here doesn't come back from the sheet.
+db.exec('CREATE TABLE IF NOT EXISTS sheet_seen (key TEXT PRIMARY KEY)');
+const remember = (leads: Lead[]) => { const add = db.prepare('INSERT OR IGNORE INTO sheet_seen(key) VALUES(?)'); leads.flatMap(keysOf).forEach(k => add.run(k)); };
+const autoSheet = () => ({ on: false, url: '', at: '', added: 0, error: '', ...JSON.parse(getSetting('sheet_auto') ?? '{}') as { on?: boolean; url?: string; at?: string; added?: number; error?: string } });
+function importRows(rows: Lead[], skipSeen: boolean, followUp: string) {
+  const known = knownKeys(), seen = new Set(skipSeen ? (db.prepare('SELECT key FROM sheet_seen').all() as Row[]).map(r => r.key as string) : []);
+  const fresh = rows.filter(l => { const k = keysOf(l); if (k.some(x => known.has(x) || seen.has(x))) return false; k.forEach(x => known.add(x)); return true; });
+  db.exec('BEGIN');
+  try {
+    for (const l of fresh) {
+      l.custom.source ||= 'Google Sheet';
+      const id = insertLead(l, ['sheet']);
+      if (followUp) db.prepare('UPDATE items SET next_follow_up=? WHERE id=?').run(followUp, id);
+    }
+    remember(rows); db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return fresh.length;
+}
+let checking = false;
+async function checkSheet(actor: string) {
+  const a = autoSheet(); if (!a.url || checking) return a;
+  checking = true;
+  try {
+    const rows = await readSheet(a.url);
+    // New arrivals are put on Today's list so they aren't missed.
+    const added = importRows(rows, true, today());
+    if (added) audit(actor, 'leads.sheet-auto', '', `${added} added`);
+    setSetting('sheet_auto', JSON.stringify({ ...autoSheet(), at: now(), added, error: '' }));
+  } catch (e) { setSetting('sheet_auto', JSON.stringify({ ...autoSheet(), at: now(), added: 0, error: (e as Error).message.slice(0, 300) })); }
+  finally { checking = false; }
+  return autoSheet();
+}
+
 // ---------- finding new businesses ----------
 export const CATEGORIES: Record<string, { label: string; tags: string[] }> = {
   restaurant: { label: 'Restaurants and cafés', tags: ['amenity=restaurant', 'amenity=cafe'] },
@@ -282,6 +316,8 @@ async function run(actor: string) {
 // Runs once a day after the chosen hour; if the computer was off then, it runs when the CRM next starts.
 export function startLeadScheduler() {
   db.prepare("UPDATE lead_runs SET status='failed', note='The CRM stopped during this search.' WHERE status='running'").run();
+  const sheet = () => { if (autoSheet().on) void checkSheet('sheet import'); };
+  setTimeout(sheet, 20_000).unref(); setInterval(sheet, 60 * 60_000).unref();
   const tick = () => {
     const c = getConfig();
     if (!c.daily || !c.city || running || new Date().getHours() < c.hour) return;
@@ -366,7 +402,7 @@ export function leadRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
   api.get('/leads/finder', c => c.json({
     config: getConfig(), categories: Object.entries(CATEGORIES).map(([id, v]) => ({ id, label: v.label })), running,
     gemini: !!geminiKey(), sheets: { connected: !!sheetTokens(), googleReady: !!appFor('google'), redirectUri: redirectUriFor(c) },
-    lastLink: getSetting('leads_sheet_link') ?? '',
+    lastLink: getSetting('leads_sheet_link') ?? '', auto: autoSheet(),
     runs: (db.prepare('SELECT * FROM lead_runs ORDER BY started_at DESC LIMIT 15').all() as Row[])
       .map(r => ({ id: r.id, day: r.day, status: r.status, source: r.source, query: r.query, added: r.added, sheetUrl: r.sheet_url, note: r.note })),
   }));
@@ -406,12 +442,22 @@ export function leadRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
       const rows = await readSheet(b.data.url), known = knownKeys();
       const fresh = rows.filter(l => { const k = keysOf(l); if (k.some(x => known.has(x))) return false; k.forEach(x => known.add(x)); return true; });
       if (b.data.save) {
-        db.exec('BEGIN');
-        try { fresh.forEach(l => { l.custom.source ||= 'Google Sheet'; insertLead(l, ['sheet']); }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+        // Importing by hand brings back deleted rows too.
+        importRows(rows, false, '');
         setSetting('leads_sheet_link', b.data.url); audit('you', 'leads.import', '', `${fresh.length} added`);
       }
       return c.json({ total: rows.length, fresh: fresh.length, preview: fresh.slice(0, 8).map(l => ({ name: l.name, phone: l.custom.phone ?? '', email: l.custom.email ?? '' })) });
     } catch (e) { return bad(c, (e as Error).message); }
+  });
+
+  api.put('/leads/sheet-auto', async c => {
+    const b = await body(c, z.object({ on: z.boolean(), url: z.string().trim().max(600).default('') })); if (!b.success) return bad(c, 'Paste a Google Sheet link');
+    if (!b.data.on) { setSetting('sheet_auto', JSON.stringify({ ...autoSheet(), on: false })); audit('you', 'leads.sheet-auto-off'); return c.json(autoSheet()); }
+    if (!b.data.url) return bad(c, 'Paste a Google Sheet link');
+    try { await readSheet(b.data.url); } catch (e) { return bad(c, (e as Error).message); }
+    setSetting('sheet_auto', JSON.stringify({ on: true, url: b.data.url }));
+    setSetting('leads_sheet_link', b.data.url); audit('you', 'leads.sheet-auto-on');
+    return c.json(await checkSheet('you'));
   });
 
   api.get('/leads/export/pdf', async c => {
