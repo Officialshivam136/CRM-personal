@@ -79,7 +79,7 @@ function Form({ lead, channel, extra, onClose }: { lead: Item; channel: Channel;
         {ai.gemini && ai.claude && <Select aria-label="AI" className="w-auto" value={use} onChange={e => setProvider(e.target.value)}><option value="gemini">Gemini</option><option value="claude">Claude</option></Select>}
         <Button type="button" onClick={draft} disabled={writing}>{writing ? 'Writing…' : `Write with ${use === 'gemini' ? 'Gemini' : 'Claude'}`}</Button>
         <span className="text-[12.5px] text-slate">Check it before you send.</span></div>
-        : <p className="text-[13px] text-slate">To have AI write this, add a Gemini key under Leads, Find new leads, or a Claude key under Ask Claude.</p>)}
+        : <p className="text-[13px] text-slate">To have AI write this, add a Gemini key under Ask Gemini.</p>)}
       {channel === 'Email' && <Label text="Subject"><Input value={subject} onChange={e => setSubject(e.target.value)} /></Label>}
       <Label text="Message"><Textarea rows={7} value={text} onChange={e => { setText(e.target.value); setSaved(false); }} /></Label>
       {!extra && <button type="button" onClick={saveWording} className="cursor-pointer text-[13px] text-pine underline">

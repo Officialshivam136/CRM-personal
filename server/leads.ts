@@ -22,7 +22,7 @@ const API = {
   sheets: process.env.SHEETS_API ?? 'https://sheets.googleapis.com/v4/spreadsheets',
   nominatim: process.env.NOMINATIM_API ?? 'https://nominatim.openstreetmap.org/search',
   // Free public servers that are often busy, so there are spares.
-  overpass: process.env.OVERPASS_API ? [process.env.OVERPASS_API] : ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
+  overpass: process.env.OVERPASS_API ? [process.env.OVERPASS_API] : ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
   gemini: process.env.GEMINI_API ?? 'https://generativelanguage.googleapis.com/v1beta/models',
 };
 const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-3.8-flash';
@@ -199,8 +199,11 @@ async function fromMap(c: Config): Promise<Found[]> {
   if (!geo.ok) throw new Error(`The map search is busy (HTTP ${geo.status}). Try again in a minute.`);
   const at = ((await geo.json()) as Row[])[0];
   if (!at) throw new Error(`Couldn’t find a place called “${c.city}”.`);
-  const parts = CATEGORIES[c.category].tags.map(t => { const [k, v] = t.split('='); return `nwr["${k}"="${v}"]["name"](around:15000,${+at.lat},${+at.lon});`; });
-  const query = `[out:json][timeout:60];(${parts.join('')});out tags 3000;`;
+  const parts = CATEGORIES[c.category].tags.map(t => { const [k, v] = t.split('='); return `nwr["${k}"="${v}"]["name"];`; });
+  // A box about 15 km each way. Map servers answer this far faster than a radius search, which times out in big cities.
+  const lat = +at.lat, lon = +at.lon, dLat = 0.135, dLon = dLat / Math.cos(lat * Math.PI / 180);
+  const box = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map(n => n.toFixed(4)).join(',');
+  const query = `[out:json][timeout:60][bbox:${box}];(${parts.join('')});out tags 3000;`;
   const data = await askMap(query);
   const found: Found[] = (data.elements ?? []).map((e: Row) => {
     const t = e.tags ?? {};

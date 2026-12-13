@@ -9,7 +9,7 @@ import { CountUp, DayArt, EmptyArt } from '../fx';
 import { Bell, CalendarDays, FileText, Plus, Search, Sparkles, Target, TrendingUp, Trophy } from 'lucide-react';
 import { useProfile } from '../shell';
 
-const QUICK = [['/leads', 'Add or open leads', Plus], ['/leads?find=1', 'Find new leads', Search], ['/quotations', 'Quotations', FileText], ['/claude', 'Ask Claude', Sparkles]] as const;
+const QUICK = [['/leads', 'Add or open leads', Plus], ['/leads?find=1', 'Find new leads', Search], ['/quotations', 'Quotations', FileText], ['/gemini', 'Ask Gemini', Sparkles]] as const;
 const Panel = ({ icon: Icon, tone, title, id, children }: { icon: typeof Bell; tone: string; title: string; id: string; children: ReactNode }) => (
   <section aria-labelledby={id} className="flex flex-col rounded-2xl border border-line bg-paper">
     <h2 id={id} className="flex items-center gap-2.5 border-b border-line px-5 py-3.5 text-[15px] font-semibold"><Icon size={18} className={tone} />{title}</h2>

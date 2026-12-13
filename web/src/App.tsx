@@ -25,7 +25,7 @@ import Jobs from './pages/Jobs';
 
 const nav = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
-  { to: '/claude', label: 'Ask Claude', icon: Sparkles },
+  { to: '/gemini', label: 'Ask Gemini', icon: Sparkles },
   { to: '/leads', label: 'Leads', icon: UserPlus },
   { to: '/jobs', label: 'Job applications', icon: BriefcaseBusiness },
   { to: '/services', label: 'Services', icon: Briefcase },
@@ -86,7 +86,7 @@ export default function App() {
               <div key={pathname} className="page mx-auto max-w-[1180px]">
                 <Routes>
                   <Route path="/" element={<Today />} />
-                  <Route path="/claude" element={<Assistant />} />
+                  <Route path="/gemini" element={<Assistant />} />
                   <Route path="/leads" element={<Leads />} />
                   <Route path="/jobs" element={<Jobs />} />
                   <Route path="/services" element={<Services />} />

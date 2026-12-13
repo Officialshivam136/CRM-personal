@@ -18,7 +18,7 @@ keeps its data in a single SQLite file, and lets Claude work with your records w
 | **Social** | Read-only stats for YouTube, Facebook Pages and Instagram business accounts |
 | **Mail** | Important Gmail and LinkedIn alert emails from several accounts |
 | **Vault** | Card and bank details, encrypted with a separate vault password |
-| **Ask Claude** | Chat inside the CRM that reads and updates records |
+| **Ask Gemini** | Chat inside the CRM that reads and updates records |
 | **MCP server** | Lets Claude Code use the CRM from any session |
 
 ## Quick start
@@ -64,7 +64,7 @@ data/      Your database and key (created on first run, never committed)
 ## Security
 
 - Password hashed with scrypt, optional two-factor login, login throttling, activity log.
-- Integration tokens and the Claude API key are encrypted with AES-256-GCM using `data/.secret`.
+- Integration tokens and AI API keys are encrypted with AES-256-GCM using `data/.secret`.
 - The vault has its own password. It is never available to access keys or Claude.
 - Mail is readable only from a signed-in browser. Messages are not stored on disk.
 - The server listens on localhost only unless you set `HOST`.
@@ -73,12 +73,12 @@ data/      Your database and key (created on first run, never committed)
 
 ## Connecting services
 
-### Claude inside the CRM
+### Ask Gemini
 
-Open **Ask Claude** and paste an API key from the [Claude Console](https://platform.claude.com/settings/keys), or sign in
-once with `ant auth login`. API use is billed separately from a Claude subscription, and the records Claude reads are sent
-to Anthropic. It can create and update records and draft invoices. It cannot delete, and has no access to the vault, mail
-or deploys.
+Open **Ask Gemini** and paste an API key from [Google AI Studio](https://aistudio.google.com/apikey). It can create and
+update records and draft invoices. It cannot delete, and has no access to the vault, mail or deploys. What you ask and
+the records it reads (names, phones, emails, notes) are sent to Google; on the free plan Google may use them to improve
+its products. Model: `GEMINI_MODEL`.
 
 ### Claude Code (MCP)
 
@@ -111,7 +111,7 @@ CRM (`http://localhost:3100/api/social/callback`). Enter the client ID and secre
 | `CRM_DB` | `data/shivam-crm.db` | Database file |
 | `PUBLIC_URL` | not set | Public address when hosted on a server |
 | `SETUP_TOKEN` | not set | Required to set the first password on a hosted server |
-| `CLAUDE_MODEL` | `claude-opus-5-5` | Model used by Ask Claude |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for Claude message drafts |
 
 ## Hosting it on a server (optional)
 

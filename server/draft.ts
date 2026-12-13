@@ -25,7 +25,7 @@ const RULES = 'You write one short outreach message for a freelancer who builds 
 export async function ask(provider: 'gemini' | 'claude', prompt: string, rules = RULES): Promise<string> {
   if (provider === 'gemini') {
     const r = await http(`${GEMINI_API}/${GEMINI_MODEL}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: rules }] }, contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }) });
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: rules }] }, contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
     return (r.candidates?.[0]?.content?.parts ?? []).map((p: Row) => p.text ?? '').join('');
   }
   const key = anthropicKey(), client = new Anthropic(key ? { apiKey: key } : {});
