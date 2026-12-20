@@ -20,6 +20,22 @@ Manage leads, job applications, invoices, hosting, social activity, mail, an enc
 
 ---
 
+## 🎬 Launch Video (30s)
+
+Watch the 30-second animated product launch trailer showcasing the dashboard, leads pipeline, job applications + Gmail collector, encrypted password vault, invoices, social alerts, and **Ask Gemini**.
+
+<p align="center">
+  <a href="docs/shivam-crm-launch.mp4">
+    <img src="https://img.shields.io/badge/▶%20Watch%20Launch%20Video-1080p%20MP4%20(30s)-f59e0b?style=for-the-badge" alt="Watch Launch Video" />
+  </a>
+</p>
+
+<div align="center">
+  <video src="https://raw.githubusercontent.com/Officialshivam136/CRM-personal/main/docs/shivam-crm-launch.mp4" controls width="100%"></video>
+</div>
+
+---
+
 ## ✨ Features
 
 | Area | What you can do |
