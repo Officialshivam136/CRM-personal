@@ -19,8 +19,15 @@ const now = () => new Date().toISOString();
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 // ---- schema: single source of truth for forms and masking ----
-type F = { key: string; label: string; secret?: boolean; mask?: 'last4'; kind?: 'text' | 'number' | 'month' };
+type F = { key: string; label: string; secret?: boolean; mask?: 'last4'; kind?: 'text' | 'number' | 'month' | 'url' };
 export const KINDS: Record<string, { label: string; plural: string; fields: F[] }> = {
+  login: { label: 'Login', plural: 'Logins', fields: [
+    { key: 'url', label: 'Website URL', kind: 'url' },
+    { key: 'username', label: 'Username or email' },
+    { key: 'password', label: 'Password', secret: true },
+    { key: 'totp', label: '2FA / backup code (optional)', secret: true },
+    { key: 'category', label: 'Folder / category' },
+    { key: 'notes', label: 'Notes' }] },
   card: { label: 'Card', plural: 'Cards', fields: [
     { key: 'bank', label: 'Bank or issuer' }, { key: 'holder', label: 'Name on card' }, { key: 'network', label: 'Network (Visa, RuPay…)' },
     { key: 'number', label: 'Card number', secret: true, mask: 'last4' }, { key: 'expiry', label: 'Expiry (MM/YY)' },
@@ -69,7 +76,7 @@ const throttled = () => { const cut = Date.now() - 60_000; while (fails.length &
 
 const fieldsSchema = z.record(z.string().max(40), z.string().max(5000));
 const entryInput = z.object({
-  kind: z.enum(['card', 'bank', 'subscription', 'note']), title: z.string().trim().min(1).max(120), fields: fieldsSchema.default({}),
+  kind: z.enum(['login', 'card', 'bank', 'subscription', 'note']), title: z.string().trim().min(1).max(120), fields: fieldsSchema.default({}),
   remindOn: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).default(''), remindLabel: z.string().trim().max(80).default(''),
   remindRepeat: z.enum(['none', 'monthly', 'yearly']).default('none'),
 });

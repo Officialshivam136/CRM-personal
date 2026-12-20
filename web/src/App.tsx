@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BriefcaseBusiness, CalendarCheck, Gem, Globe, Landmark, KeyRound, AtSign, Mail as MailIcon, UserPlus, Briefcase, ReceiptText, FileText, ChartColumn, Sparkles, Layers, ListTree, Settings as Cog } from 'lucide-react';
+import { BriefcaseBusiness, CalendarCheck, Gem, Globe, Landmark, AtSign, Mail as MailIcon, UserPlus, Briefcase, ReceiptText, FileText, ChartColumn, Sparkles, Layers, ListTree, Settings as Cog } from 'lucide-react';
 import { api } from './api';
 import { Button, cx, errMsg } from './ui';
 import { useSpotlight } from './fx';
@@ -38,7 +38,6 @@ const nav = [
   { to: '/mail', label: 'Mail', icon: MailIcon },
   { to: '/vault', label: 'Vault', icon: Landmark },
   { to: '/types', label: 'Types', icon: ListTree },
-  { to: '/access', label: 'Claude access', icon: KeyRound },
   { to: '/settings', label: 'Settings', icon: Cog },
 ];
 
@@ -53,7 +52,7 @@ export default function App() {
   if (!status.data?.authenticated) return <Login configured={!!status.data?.configured} needsSetupToken={!!status.data?.setupToken} onDone={() => qc.invalidateQueries({ queryKey: ['auth'] })} />;
 
   // The vault, mail and keys open only on the computer itself.
-  const links = status.data.remote ? nav.filter(n => !['/vault', '/mail', '/access'].includes(n.to)) : nav;
+  const links = status.data.remote ? nav.filter(n => !['/vault', '/mail'].includes(n.to)) : nav;
   const title = pathname === '/' ? 'Dashboard' : nav.find(n => n.to === pathname)?.label ?? 'Shivam-CRM';
   const side = ({ isActive }: { isActive: boolean }) => cx('jitter flex items-center gap-3 rounded-xl border px-3 py-2 text-[14px] transition-all duration-200',
     isActive ? 'border-saffron/50 bg-saffron/10 font-medium text-ink shadow-[0_0_18px_-6px_var(--color-saffron)]' : 'border-transparent text-slate hover:translate-x-1 hover:bg-wash hover:text-ink');
@@ -99,8 +98,7 @@ export default function App() {
                   <Route path="/mail" element={<MailPage />} />
                   <Route path="/vault" element={<Vault />} />
                   <Route path="/types" element={<Types />} />
-                  <Route path="/access" element={<Settings tab="access" />} />
-                  <Route path="/settings" element={<Settings tab="general" />} />
+                  <Route path="/settings" element={<Settings />} />
                   <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
               </div>

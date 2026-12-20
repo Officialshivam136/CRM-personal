@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Bell, Check, ChevronDown, Copy, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import { api, fmtDate } from '../api';
 import { Button, Input, Label, cx, errMsg } from '../ui';
 
-type Provider = { id: 'google' | 'meta'; name: string; covers: string; consoleUrl: string; setup: string; configured: boolean; clientIdHint: string };
+type Provider = { id: 'google' | 'meta' | 'linkedin'; name: string; covers: string; consoleUrl: string; setup: string; configured: boolean; clientIdHint: string };
 type Conn = { id: string; provider: string; label: string; lastSyncAt: string | null; lastError: string; expiresAt: string | null; syncing: boolean };
 type Recent = { title: string; url: string; date: string; metric: string };
 type Account = { connectionId: string; ref: string; platform: string; name: string; handle: string; url: string; followers: number | null; posts: number | null;
   views: number | null; recent: Recent[]; change7d: number | null; linkedItem: { id: string; name: string } | null };
+type ActivityItem = { id: string; platform: string; title: string; detail: string; url: string; seen: boolean; createdAt: string };
+type ActivityData = { unseen: number; items: ActivityItem[] };
 type Data = { redirectUri: string; providers: Provider[]; connections: Conn[]; accounts: Account[] };
 
 const num = (x: number | null) => (x == null ? '' : x.toLocaleString('en-IN'));
@@ -20,22 +22,56 @@ export default function SocialLive() {
   const qc = useQueryClient(), nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const { data } = useQuery({ queryKey: ['social'], queryFn: () => api<Data>('/social'), refetchInterval: q => (q.state.data?.connections.some(c => c.syncing) ? 2000 : false) });
+  const activity = useQuery({ queryKey: ['social-activity'], queryFn: () => api<ActivityData>('/social/activity') });
   const [syncing, setSyncing] = useState(false);
-  const [notice] = useState(() => sp.get('connected') ? { ok: true, text: `Connected. Your ${sp.get('connected') === 'google' ? 'YouTube' : 'Meta'} accounts are below.` }
+  const [notice] = useState(() => sp.get('connected') ? { ok: true, text: `Connected. Your ${sp.get('connected') === 'google' ? 'YouTube' : sp.get('connected') === 'linkedin' ? 'LinkedIn' : 'Meta'} account is below.` }
     : sp.get('error') ? { ok: false, text: sp.get('error')! } : null);
   useEffect(() => { if (sp.has('connected') || sp.has('error')) { const n = new URLSearchParams(sp); n.delete('connected'); n.delete('error'); setSp(n, { replace: true }); } }, []); // eslint-disable-line
-  const refresh = () => ['social', 'items', 'dashboard'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+  const refresh = () => ['social', 'social-activity', 'items', 'dashboard'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
   const syncAll = async () => { setSyncing(true); try { await api('/social/sync', 'POST'); } finally { setSyncing(false); refresh(); } };
+  const markRead = async () => { await api('/social/activity/read', 'POST'); refresh(); };
   if (!data) return null;
   const connected = data.connections.length > 0;
+  const act = activity.data;
 
   return (
     <section className="mb-10" aria-labelledby="live">
       {notice && <p role="status" className={cx('mb-4 rounded-lg border px-4 py-3', notice.ok ? 'border-pine/30 bg-pine-soft text-pine' : 'border-brick/30 bg-brick-soft text-brick')}>{notice.text}</p>}
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="live" className="text-[15px] font-semibold">Live accounts</h2>
-        {connected && <Button onClick={syncAll} disabled={syncing}><RefreshCw size={14} className={cx(syncing && 'animate-spin')} />Sync now</Button>}
+        <div className="flex flex-wrap gap-2">
+          <Link to="/mail" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-3 text-[13px] font-medium text-pine hover:border-pine">
+            <Mail size={14} />LinkedIn &amp; Instagram alerts
+          </Link>
+          {connected && <Button onClick={syncAll} disabled={syncing}><RefreshCw size={14} className={cx(syncing && 'animate-spin')} />Sync now</Button>}
+        </div>
       </div>
+
+      {act && act.items.length > 0 && (
+        <div className="mb-5 rounded-lg border border-line bg-paper">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+            <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <Bell size={14} className={act.unseen > 0 ? 'text-saffron' : 'text-slate'} />
+              Activity notifications
+              {act.unseen > 0 && <span className="rounded-full bg-saffron/15 px-2 py-0.5 text-[11.5px] font-semibold text-saffron">{act.unseen} new</span>}
+            </span>
+            {act.unseen > 0 && <Button variant="ghost" className="h-7 text-[12.5px]" onClick={markRead}><Check size={13} />Mark all read</Button>}
+          </div>
+          <ul className="max-h-60 divide-y divide-line overflow-y-auto">
+            {act.items.slice(0, 12).map(ev => (
+              <li key={ev.id} className={cx('flex items-center gap-3 px-4 py-2.5 text-[13px]', !ev.seen && 'bg-saffron/5')}>
+                <span className="shrink-0 rounded-full bg-wash px-2 py-0.5 text-[11px] font-medium text-slate">{ev.platform}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={cx('block truncate', !ev.seen && 'font-medium')}>{ev.title}</span>
+                  {ev.detail && <span className="block truncate text-[12px] text-slate">{ev.detail}</span>}
+                </span>
+                <span className="shrink-0 text-[12px] text-slate">{ago(ev.createdAt)}</span>
+                {ev.url && <a href={ev.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${ev.title}`} className="text-slate hover:text-pine"><ExternalLink size={14} /></a>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {data.accounts.length > 0 && (
         <ul className="mb-5 divide-y divide-line rounded-lg border border-line bg-paper">

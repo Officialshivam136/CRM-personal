@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, ExternalLink, Mail, Plus, UserRound } from 'lucide-react';
-import { api, fmtDate, todayStr, type Item, type ItemType } from '../api';
+import { Download, ExternalLink, Mail, Plus, RefreshCw, UserRound } from 'lucide-react';
+import { ApiError, api, fmtDate, todayStr, type Item, type ItemType } from '../api';
 import { Button, Empty, Input, Label, Modal, PageTitle, Select, Textarea, cx, errMsg } from '../ui';
 import { CountUp, confetti } from '../fx';
 import ItemDrawer from './ItemDrawer';
@@ -11,21 +11,76 @@ import { FollowUp } from './Items';
 const MOOD: Record<string, string> = { Saved: '🔖', Applied: '📨', Interview: '🎤', Offer: '🎉', Rejected: '💤' };
 const role = (i: Item) => i.name.split(' — ')[0];
 type About = { about: string; gemini: boolean; claude: boolean };
+type AppHint = '' | 'Offer' | 'Interview' | 'Rejected' | 'Applied';
+type JobMail = {
+  id: string; account: string; from: string; fromEmail: string; subject: string; snippet: string; date: number; unread: boolean; url: string;
+  hint?: AppHint;
+  matches: { id: string; role: string; company: string; status: string }[];
+};
+type JobMailData = { connected: boolean; accounts: { id: string; email: string; lastError: string }[]; mails: JobMail[] };
+const HINT_STYLE: Record<Exclude<AppHint, ''>, string> = {
+  Offer: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  Interview: 'bg-saffron/15 text-saffron',
+  Rejected: 'bg-brick/15 text-brick',
+  Applied: 'bg-pine-soft text-pine',
+};
+const when = (ms: number) => {
+  const d = new Date(ms);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+const guessFromMail = (m: JobMail): Partial<typeof blank> => {
+  const cleanFrom = m.from.replace(/\b(careers?|jobs?|hiring|talent|recruiting|team|hr|noreply|no-reply)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const domainPart = m.fromEmail.split('@')[1]?.split('.')[0] ?? '';
+  const company = cleanFrom || (domainPart ? domainPart[0].toUpperCase() + domainPart.slice(1) : '');
+  const status = m.hint === 'Offer' || m.hint === 'Interview' || m.hint === 'Rejected' || m.hint === 'Applied' ? m.hint : 'Applied';
+  return {
+    role: m.subject.replace(/^(re|fwd):\s*/i, '').slice(0, 120),
+    company,
+    contact: m.from,
+    email: m.fromEmail,
+    status,
+    source: 'Email',
+    notes: `${m.subject}\n\n${m.snippet}\n\nEmail: ${m.url}`,
+  };
+};
 const useAbout = () => useQuery({ queryKey: ['job-about'], queryFn: () => api<About>('/jobs/about') }).data;
 
 export default function Jobs() {
   const qc = useQueryClient();
   const [sp, setSp] = useSearchParams();
-  const [adding, setAdding] = useState(false), [about, setAbout] = useState(false), [writing, setWriting] = useState<Item | null>(null);
-  const [tab, setTab] = useState<'pipeline' | 'list'>('pipeline'), [q, setQ] = useState('');
-  useEffect(() => { if (!sp.has('new')) return; setAdding(true); const n = new URLSearchParams(sp); n.delete('new'); setSp(n, { replace: true }); }, [sp, setSp]);
+  const [adding, setAdding] = useState(false), [prefill, setPrefill] = useState<Partial<typeof blank> | undefined>();
+  const [about, setAbout] = useState(false), [writing, setWriting] = useState<Item | null>(null);
+  const [tab, setTab] = useState<'pipeline' | 'list' | 'emails'>(() => sp.get('tab') === 'emails' ? 'emails' : 'pipeline');
+  const [q, setQ] = useState(''), [mailFilter, setMailFilter] = useState<'all' | 'matched' | 'unmatched'>('all');
+  useEffect(() => {
+    if (sp.has('new')) { setPrefill(undefined); setAdding(true); const n = new URLSearchParams(sp); n.delete('new'); setSp(n, { replace: true }); }
+    if (sp.get('tab') === 'emails') { setTab('emails'); const n = new URLSearchParams(sp); n.delete('tab'); setSp(n, { replace: true }); }
+  }, [sp, setSp]);
   const types = useQuery({ queryKey: ['types'], queryFn: () => api<ItemType[]>('/types') });
   const items = useQuery({ queryKey: ['items'], queryFn: () => api<Item[]>('/items') });
+  const mailQ = useQuery({ queryKey: ['job-mail'], queryFn: () => api<JobMailData>('/jobs/mail'), retry: false });
+  const mailRemoteBlocked = mailQ.error instanceof ApiError && mailQ.error.status === 403;
+  const refreshMail = useMutation({
+    mutationFn: () => api<JobMailData>('/jobs/mail?fresh=1'),
+    onSuccess: d => { qc.setQueryData(['job-mail'], d); qc.invalidateQueries({ queryKey: ['mail'] }); },
+    onError: e => alert(errMsg(e)),
+  });
   const t = types.data?.find(x => x.id === 'job');
   const all = (items.data ?? []).filter(i => i.typeId === 'job');
   const want = q.trim().toLowerCase();
   const jobs = want ? all.filter(i => [i.name, i.custom.location, i.custom.source, i.status].some(x => x?.toLowerCase().includes(want))) : all;
-  const refresh = () => ['items', 'dashboard'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+  const allMails = mailQ.data?.mails ?? [];
+  const mailCountByJob = new Map<string, number>();
+  for (const m of allMails) for (const hit of m.matches) mailCountByJob.set(hit.id, (mailCountByJob.get(hit.id) ?? 0) + 1);
+  const shownMails = allMails.filter(m => {
+    if (mailFilter === 'matched' && !m.matches.length) return false;
+    if (mailFilter === 'unmatched' && m.matches.length) return false;
+    if (want && ![m.from, m.fromEmail, m.subject, m.snippet, ...m.matches.map(x => `${x.role} ${x.company}`)].some(x => x.toLowerCase().includes(want))) return false;
+    return true;
+  });
+  const refresh = () => ['items', 'dashboard', 'job-mail'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => api(`/items/${id}`, 'PATCH', { status }),
     onSuccess: (_, v) => { if (v.status === 'Offer') confetti(); refresh(); }, onError: e => alert(errMsg(e)) });
   const open = (id: string | null) => { const n = new URLSearchParams(sp); id ? n.set('open', id) : n.delete('open'); setSp(n, { replace: true }); };
@@ -36,8 +91,13 @@ export default function Jobs() {
   const stage = (i: Item, cls: string) => <Select aria-label={`Stage of ${i.name}`} className={cx('h-7 text-[13px]', cls)} value={i.status} onChange={e => move.mutate({ id: i.id, status: e.target.value })}>
     {t?.stages.map(s => <option key={s} value={s}>{MOOD[s] ? `${MOOD[s]} ${s}` : s}</option>)}</Select>;
   const small = 'flex h-7 cursor-pointer items-center gap-1 rounded-md border border-line bg-paper px-2 text-[12.5px] font-medium text-pine hover:border-pine';
+  const mailBadge = (i: Item) => {
+    const n = mailCountByJob.get(i.id) ?? 0;
+    return n > 0 ? <button type="button" onClick={() => { setQ(i.client || role(i)); setMailFilter('matched'); setTab('emails'); }} className={small} title="View matching emails"><Mail size={13} />{n}</button> : null;
+  };
   const actions = (i: Item) => <div className="flex flex-wrap gap-1.5">
     <button onClick={() => setWriting(i)} aria-label={`Write for ${i.name}`} className={small}><Mail size={13} />Write</button>
+    {mailBadge(i)}
     {/^https?:\/\//i.test(i.link) && <a href={i.link} target="_blank" rel="noopener noreferrer" className={small}><ExternalLink size={13} />Posting</a>}</div>;
 
   return (
@@ -46,18 +106,71 @@ export default function Jobs() {
         action={<div className="flex flex-wrap justify-end gap-2">
           {all.length > 0 && <a href="/api/jobs/export/csv" download className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-3 text-[13px] font-medium hover:border-slate/50"><Download size={15} />Download CSV</a>}
           <Button onClick={() => setAbout(true)}><UserRound size={15} />About me</Button>
-          <Button variant="primary" onClick={() => setAdding(true)}><Plus size={15} />Add application</Button></div>} />
+          <Button variant="primary" onClick={() => { setPrefill(undefined); setAdding(true); }}><Plus size={15} />Add application</Button></div>} />
 
       <ul className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{([['📨', 'Sent', applied, ''], ['🎤', 'Interviews', count('Interview'), ''], ['🎉', 'Offers', count('Offer'), ''], ['📊', 'Heard back', applied ? Math.round(replies / applied * 100) : 0, '%']] as const).map(([icon, label, value, unit]) => (
         <li key={label} className="flex items-center gap-3 rounded-2xl border border-line bg-paper p-4"><span className="title-ico bg-wash" aria-hidden>{icon}</span>
           <span><span className="serif block text-[32px] leading-none"><CountUp value={value} />{unit}</span><span className="text-[12.5px] text-slate">{label}</span></span></li>))}</ul>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-line">
-        {(['pipeline', 'list'] as const).map(k => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={cx('-mb-px cursor-pointer border-b-2 px-3 py-2 capitalize', tab === k ? 'border-pine font-medium text-pine' : 'border-transparent text-slate')}>{k}</button>)}
-        <Input aria-label="Filter applications" placeholder="Filter by role, company, city" value={q} onChange={e => setQ(e.target.value)} className="mb-2 ml-auto w-64" />
+        {(['pipeline', 'list', ...(!mailRemoteBlocked ? ['emails'] as const : [])] as const).map(k => (
+          <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={cx('-mb-px cursor-pointer border-b-2 px-3 py-2 capitalize', tab === k ? 'border-pine font-medium text-pine' : 'border-transparent text-slate')}>
+            {k}{k === 'emails' && allMails.length > 0 && <span className="ml-1.5 text-[12px] text-slate">{allMails.length}</span>}
+          </button>))}
+        <Input aria-label="Filter applications" placeholder={tab === 'emails' ? 'Filter emails, company, subject' : 'Filter by role, company, city'} value={q} onChange={e => setQ(e.target.value)} className="mb-2 ml-auto w-64" />
       </div>
 
-      {items.data && !all.length ? <Empty>No applications yet. Add the first job you want to apply for.</Empty>
+      {tab === 'emails' ? (
+        mailQ.isLoading ? <p className="text-slate">Checking Gmail for application emails…</p>
+        : mailQ.error ? <p role="alert" className="text-brick">Couldn’t load application emails: {errMsg(mailQ.error)}</p>
+        : !mailQ.data?.connected ? (
+          <Empty>Connect Gmail on the <Link to="/mail" className="text-pine underline">Mail</Link> page to collect application, interview, offer and recruiter emails here.</Empty>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {([['all', `All (${allMails.length})`], ['matched', `Linked (${allMails.filter(m => m.matches.length).length})`], ['unmatched', `Not tracked (${allMails.filter(m => !m.matches.length).length})`]] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => setMailFilter(k)} className={cx('cursor-pointer rounded-full border px-3 py-1 text-[13px]', mailFilter === k ? 'border-pine bg-pine-soft font-medium text-pine' : 'border-line bg-paper text-slate hover:text-ink')}>{label}</button>
+              ))}
+              <Button className="ml-auto" onClick={() => refreshMail.mutate()} disabled={refreshMail.isPending}><RefreshCw size={14} className={cx(refreshMail.isPending && 'animate-spin')} />Refresh</Button>
+            </div>
+            {mailQ.data.accounts.some(a => a.lastError) && (
+              <p role="alert" className="rounded-lg border border-brick/40 bg-paper px-4 py-2 text-[13px] text-brick">
+                {mailQ.data.accounts.filter(a => a.lastError).map(a => `${a.email}: ${a.lastError}`).join(' · ')}
+              </p>
+            )}
+            {!shownMails.length ? <Empty>No matching application emails in the last 30 days.</Empty> : (
+              <ul className="divide-y divide-line rounded-lg border border-line bg-paper">
+                {shownMails.map(m => (
+                  <li key={m.account + m.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a href={m.url} target="_blank" rel="noreferrer" className={cx('truncate hover:text-pine', m.unread && 'font-semibold')}>{m.subject}</a>
+                        {m.hint && <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', HINT_STYLE[m.hint])}>{m.hint}</span>}
+                        <span className="text-[12px] text-slate">{when(m.date)}</span>
+                      </div>
+                      <div className="truncate text-[13px] text-slate">{m.from}{m.fromEmail && m.fromEmail !== m.from.toLowerCase() ? ` <${m.fromEmail}>` : ''}</div>
+                      <p className="mt-0.5 line-clamp-2 text-[13px] text-slate">{m.snippet}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {m.matches.map(j => (
+                          <button key={j.id} type="button" onClick={() => open(j.id)} className="cursor-pointer rounded-full border border-pine/40 bg-pine-soft px-2.5 py-0.5 text-[12px] font-medium text-pine hover:border-pine">
+                            {j.company || j.role} · {j.status}
+                          </button>
+                        ))}
+                        {!m.matches.length && (
+                          <button type="button" onClick={() => { setPrefill(guessFromMail(m)); setAdding(true); }} className={small}>
+                            <Plus size={13} />Track application
+                          </button>
+                        )}
+                        <a href={m.url} target="_blank" rel="noreferrer" className={small}><ExternalLink size={13} />Open in Gmail</a>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )
+      ) : items.data && !all.length ? <Empty>No applications yet. Add the first job you want to apply for.</Empty>
         : tab === 'list' ? (
           <div className="overflow-x-auto rounded-lg border border-line bg-paper"><table className="w-full min-w-[720px] text-left">
             <thead><tr className="border-b border-line text-[12.5px] text-slate">{['Role', 'Stage', 'Applied on', 'Follow-up', ''].map(h => <th key={h} className="px-3 py-2.5 font-medium">{h}</th>)}</tr></thead>
@@ -84,7 +197,7 @@ export default function Jobs() {
               </section>); })}
           </div>)}
 
-      <AddJob open={adding} onClose={() => setAdding(false)} onAdded={refresh} />
+      <AddJob open={adding} initial={prefill} onClose={() => { setAdding(false); setPrefill(undefined); }} onAdded={refresh} />
       <AboutMe open={about} onClose={() => setAbout(false)} />
       <Letter key={writing?.id ?? ''} job={writing} onClose={() => setWriting(null)} onSent={() => { setWriting(null); refresh(); }} />
       {sp.get('open') && <ItemDrawer key={sp.get('open')!} id={sp.get('open')!} types={types.data ?? []} onClose={() => open(null)} />}
@@ -93,8 +206,9 @@ export default function Jobs() {
 }
 
 const blank = { role: '', company: '', status: 'Saved', link: '', location: '', salary: '', contact: '', email: '', source: '', nextFollowUp: '', notes: '' };
-function AddJob({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+function AddJob({ open, initial, onClose, onAdded }: { open: boolean; initial?: Partial<typeof blank>; onClose: () => void; onAdded: () => void }) {
   const [f, setF] = useState(blank), [err, setErr] = useState('');
+  useEffect(() => { if (open) { setF({ ...blank, ...initial }); setErr(''); } }, [open, initial]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');

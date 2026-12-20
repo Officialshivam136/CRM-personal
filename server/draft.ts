@@ -5,9 +5,8 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { db, getSetting } from './db.ts';
 import { audit, sessionOnly, type Auth } from './auth.ts';
-import { http } from './social.ts';
 import { anthropicKey, claudeReady, CLAUDE_MODEL } from './assistant.ts';
-import { geminiKey, GEMINI_API, GEMINI_MODEL } from './leads.ts';
+import { geminiKey, geminiGenerate } from './leads.ts';
 
 type Row = Record<string, any>;
 const input = z.object({
@@ -24,8 +23,7 @@ const RULES = 'You write one short outreach message for a freelancer who builds 
 
 export async function ask(provider: 'gemini' | 'claude', prompt: string, rules = RULES): Promise<string> {
   if (provider === 'gemini') {
-    const r = await http(`${GEMINI_API}/${GEMINI_MODEL}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: rules }] }, contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
+    const { data: r } = await geminiGenerate({ systemInstruction: { parts: [{ text: rules }] }, contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } });
     return (r.candidates?.[0]?.content?.parts ?? []).map((p: Row) => p.text ?? '').join('');
   }
   const key = anthropicKey(), client = new Anthropic(key ? { apiKey: key } : {});

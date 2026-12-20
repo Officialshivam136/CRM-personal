@@ -25,7 +25,8 @@ const API = {
   overpass: process.env.OVERPASS_API ? [process.env.OVERPASS_API] : ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
   gemini: process.env.GEMINI_API ?? 'https://generativelanguage.googleapis.com/v1beta/models',
 };
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-3.8-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite';
+const GEMINI_MODELS = [...new Set([GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'])];
 const SHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file'; // only files this app creates
 const UA = { 'User-Agent': 'crm-lead-finder/1.0' };
 const now = () => new Date().toISOString();
@@ -229,8 +230,37 @@ async function fromGemini(c: Config, key: string, skip: string[]): Promise<Found
 }
 
 export const GEMINI_API = API.gemini;
-export { GEMINI_MODEL };
+export { GEMINI_MODEL, GEMINI_MODELS };
 export const geminiKey = () => { const v = getSetting('gemini_key'); return v ? decrypt(v) : ''; };
+
+export async function geminiGenerate(body: unknown, timeoutMs = 20_000): Promise<{ model: string; data: any }> {
+  const key = geminiKey();
+  if (!key) throw new Error('Connect Gemini first.');
+  let lastErr = '';
+  for (const model of GEMINI_MODELS) {
+    try {
+      const res = await fetch(`${API.gemini}/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.ok) return { model, data: await res.json() };
+      const why = String(((await res.json().catch(() => null)) as any)?.error?.message ?? res.status).slice(0, 200);
+      lastErr = res.status === 429 ? 'Gemini’s usage limit is reached. Wait a minute and try again.' : `Gemini (${model}) returned an error: ${why}`;
+      if ([400, 401, 403].includes(res.status)) throw new Error(lastErr);
+      console.warn(`[gemini] ${model} failed (${res.status}), trying fallback`);
+    } catch (e) {
+      if (e instanceof Error && e.message === lastErr) throw e;
+      const err = e as Error;
+      lastErr = err.name === 'TimeoutError'
+        ? `Gemini (${model}) timed out.`
+        : `Couldn’t reach Gemini (${model}): ${err.message}`;
+      console.warn(`[gemini] ${model} error:`, err.name, err.message);
+    }
+  }
+  throw new Error(lastErr || 'Couldn’t reach Gemini.');
+}
 
 async function collect(c: Config) {
   const known = knownKeys(), notes: string[] = [];

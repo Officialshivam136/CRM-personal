@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
-import { api, fmtDate, type Business, type Currency, type Key } from '../api';
-import { Button, Empty, Input, Label, PageTitle, Select, Textarea, errMsg } from '../ui';
+import { api, type Business, type Currency } from '../api';
+import { Button, Input, Label, PageTitle, Select, Textarea, errMsg } from '../ui';
 
-export default function Settings({ tab }: { tab: 'general' | 'access' }) {
-  return tab === 'general' ? <General /> : <Access />;
+export default function Settings() {
+  return <General />;
 }
 
 function General() {
@@ -152,43 +151,5 @@ function TwoFactor() {
         <div className="flex gap-2"><Button variant="danger">Turn off</Button><Button type="button" onClick={() => setOff(false)}>Cancel</Button></div></form>}
       {err && <p role="alert" className="mt-2 text-brick">{err}</p>}
     </section>
-  );
-}
-
-function Access() {
-  const qc = useQueryClient();
-  const keys = useQuery({ queryKey: ['keys'], queryFn: () => api<Key[]>('/keys') });
-  const log = useQuery({ queryKey: ['audit'], queryFn: () => api<{ id: number; at: string; actor: string; action: string; target: string; detail: string }[]>('/audit') });
-  const [name, setName] = useState(''), [scope, setScope] = useState('read'), [fresh, setFresh] = useState('');
-  const create = async (e: React.FormEvent) => { e.preventDefault();
-    try { const r = await api<{ key: string }>('/keys', 'POST', { name, scope }); setFresh(r.key); setName(''); qc.invalidateQueries({ queryKey: ['keys'] }); } catch (x) { alert(errMsg(x)); } };
-  return (
-    <div className="max-w-3xl">
-      <PageTitle title="Claude access" sub="Give a Claude session its own key to read, or read and update, this CRM. Cards and bank details are never reachable with a key." />
-      <form onSubmit={create} className="mb-4 flex flex-wrap items-end gap-2">
-        <Label text="Key name" className="min-w-[200px] flex-1"><Input required placeholder="e.g. Claude Code on this laptop" value={name} onChange={e => setName(e.target.value)} /></Label>
-        <Label text="Access"><Select value={scope} onChange={e => setScope(e.target.value)}><option value="read">Read only</option><option value="write">Read and update</option></Select></Label>
-        <Button variant="primary" className="h-9">Create key</Button>
-      </form>
-      {fresh && (
-        <div role="status" className="mb-6 rounded-lg border border-saffron bg-saffron-soft p-4">
-          <p className="mb-2 font-medium">Copy this key now. It won’t be shown again.</p>
-          <div className="flex gap-2"><code className="flex-1 overflow-x-auto rounded bg-paper px-3 py-2 text-[13px]">{fresh}</code>
-            <Button onClick={() => navigator.clipboard.writeText(fresh)}><Copy size={14} />Copy</Button><Button onClick={() => setFresh('')}>Done</Button></div>
-        </div>)}
-      {!keys.data?.length ? <Empty>No keys yet.</Empty> : (
-        <ul className="mb-10 divide-y divide-line rounded-lg border border-line bg-paper">{keys.data.map(k => (
-          <li key={k.id} className="flex items-center gap-4 px-4 py-3">
-            <div className="flex-1"><div className="font-medium">{k.name} {k.revoked && <span className="text-brick">· revoked</span>}</div>
-              <div className="text-[13px] text-slate">{k.prefix}… · {k.scope === 'read' ? 'Read only' : 'Read and update'} · {k.lastUsedAt ? `last used ${fmtDate(k.lastUsedAt.slice(0, 10))}` : 'never used'}</div></div>
-            {!k.revoked && <Button variant="danger" onClick={async () => { if (confirm(`Revoke “${k.name}”? Sessions using it lose access immediately.`)) { await api(`/keys/${k.id}`, 'DELETE'); qc.invalidateQueries({ queryKey: ['keys'] }); } }}>Revoke</Button>}
-          </li>))}</ul>)}
-      <h2 className="mb-3 text-[15px] font-semibold">Activity log</h2>
-      {!log.data?.length ? <p className="text-slate">Nothing yet.</p> : (
-        <ul className="max-h-[420px] overflow-y-auto rounded-lg border border-line bg-paper text-[13px]">{log.data.map(l => (
-          <li key={l.id} className="grid grid-cols-[150px_120px_1fr] gap-3 border-b border-line px-4 py-2 last:border-0">
-            <span className="text-slate">{new Date(l.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-            <span className="truncate">{l.actor}</span><span className="truncate">{l.action}{l.detail && <span className="text-slate"> · {l.detail}</span>}</span></li>))}</ul>)}
-    </div>
   );
 }

@@ -8,7 +8,7 @@ import { decrypt, encrypt } from './secret.ts';
 import { audit, publicOrigin, sessionOnly, type Auth } from './auth.ts';
 
 type Row = Record<string, any>;
-type ProviderId = 'google' | 'meta';
+type ProviderId = 'google' | 'meta' | 'linkedin';
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('en-CA');
 
@@ -18,6 +18,9 @@ export const URLS = {
   youtube: process.env.YOUTUBE_API ?? 'https://www.googleapis.com/youtube/v3',
   metaAuth: process.env.META_AUTH_URL ?? 'https://www.facebook.com/v21.0/dialog/oauth',
   graph: process.env.GRAPH_API ?? 'https://graph.facebook.com/v21.0',
+  linkedinAuth: process.env.LINKEDIN_AUTH_URL ?? 'https://www.linkedin.com/oauth/v2/authorization',
+  linkedinToken: process.env.LINKEDIN_TOKEN_URL ?? 'https://www.linkedin.com/oauth/v2/accessToken',
+  linkedinApi: process.env.LINKEDIN_API ?? 'https://api.linkedin.com/v2',
 };
 export const SOCIAL_PROVIDERS: Record<ProviderId, { name: string; covers: string; scopes: string[]; consoleUrl: string; setup: string }> = {
   google: {
@@ -29,6 +32,11 @@ export const SOCIAL_PROVIDERS: Record<ProviderId, { name: string; covers: string
     name: 'Meta', covers: 'Facebook Pages and Instagram business accounts', scopes: ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'business_management'],
     consoleUrl: 'https://developers.facebook.com/apps',
     setup: 'Create a Meta app of type “Business”, add the “Facebook Login for Business” product, and add the redirect address below under Valid OAuth Redirect URIs. In development mode it works for accounts that have a role on the app, which is you. Your Instagram account must be a business or creator account linked to a Facebook Page.',
+  },
+  linkedin: {
+    name: 'LinkedIn', covers: 'LinkedIn profile connection (activity alerts come via Gmail)', scopes: ['openid', 'profile', 'email'],
+    consoleUrl: 'https://www.linkedin.com/developers/apps',
+    setup: 'Create a LinkedIn Developer app, add the “Sign In with LinkedIn using OpenID Connect” product, and register the redirect address below under Authorized redirect URLs. LinkedIn’s API does not expose personal notifications, so new activity alerts arrive automatically under Mail → LinkedIn when Gmail is connected.',
   },
 };
 const isProvider = (p: string): p is ProviderId => p in SOCIAL_PROVIDERS;
@@ -47,6 +55,10 @@ CREATE TABLE IF NOT EXISTS social_accounts (
 CREATE TABLE IF NOT EXISTS social_history (
   connection_id TEXT NOT NULL REFERENCES social_connections(id) ON DELETE CASCADE, ref TEXT NOT NULL, day TEXT NOT NULL,
   followers INTEGER NOT NULL, PRIMARY KEY (connection_id, ref, day)
+);
+CREATE TABLE IF NOT EXISTS social_activity (
+  id TEXT PRIMARY KEY, platform TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
 );
 `);
 
@@ -80,6 +92,10 @@ async function exchangeCode(p: ProviderId, code: string, redirectUri: string, ve
     const t = await http(URLS.googleToken, form({ code, client_id: app.clientId, client_secret: app.secret, redirect_uri: redirectUri, grant_type: 'authorization_code', code_verifier: verifier }));
     return { access: t.access_token, refresh: t.refresh_token, expiresAt: Date.now() + (t.expires_in ?? 3600) * 1000 };
   }
+  if (p === 'linkedin') {
+    const t = await http(URLS.linkedinToken, form({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, client_id: app.clientId, client_secret: app.secret }));
+    return { access: t.access_token, refresh: t.refresh_token, expiresAt: t.expires_in ? Date.now() + t.expires_in * 1000 : undefined };
+  }
   const q = (o: Record<string, string>) => `${URLS.graph}/oauth/access_token?${new URLSearchParams(o)}`;
   const short = await http(q({ client_id: app.clientId, client_secret: app.secret, redirect_uri: redirectUri, code }));
   const long = await http(q({ grant_type: 'fb_exchange_token', client_id: app.clientId, client_secret: app.secret, fb_exchange_token: short.access_token }));
@@ -88,8 +104,8 @@ async function exchangeCode(p: ProviderId, code: string, redirectUri: string, ve
 
 async function accessToken(conn: Row): Promise<string> {
   const t = JSON.parse(decrypt(conn.token_enc)) as Tokens;
-  if (conn.provider === 'meta') {
-    if (t.expiresAt && t.expiresAt < Date.now()) throw new Error('Meta access expired. Reconnect to keep syncing.');
+  if (conn.provider === 'meta' || conn.provider === 'linkedin') {
+    if (t.expiresAt && t.expiresAt < Date.now()) throw new Error(`${SOCIAL_PROVIDERS[conn.provider as ProviderId].name} access expired. Reconnect to keep syncing.`);
     return t.access;
   }
   if (t.expiresAt && t.expiresAt > Date.now() + 60_000) return t.access;
@@ -107,7 +123,7 @@ async function accessToken(conn: Row): Promise<string> {
 
 // ---------- fetching ----------
 type Recent = { title: string; url: string; date: string; metric: string };
-type Acct = { ref: string; platform: 'YouTube' | 'Facebook' | 'Instagram'; name: string; handle: string; url: string;
+type Acct = { ref: string; platform: 'YouTube' | 'Facebook' | 'Instagram' | 'LinkedIn'; name: string; handle: string; url: string;
   followers: number | null; posts: number | null; views: number | null; recent: Recent[] };
 const n = (v: unknown) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? null : Number(v));
 const compact = (x: number) => new Intl.NumberFormat('en-IN', { notation: 'compact' }).format(x);
@@ -168,6 +184,33 @@ async function fetchMeta(token: string): Promise<{ accounts: Acct[]; label: stri
   return { accounts, label: me.name ?? 'Meta' };
 }
 
+async function fetchLinkedIn(token: string): Promise<{ accounts: Acct[]; label: string }> {
+  const me = await http(`${URLS.linkedinApi}/userinfo`, { token });
+  const name = String(me.name ?? ([me.given_name, me.family_name].filter(Boolean).join(' ') || 'LinkedIn profile'));
+  const email = String(me.email ?? '');
+  return {
+    label: name,
+    accounts: [{
+      ref: String(me.sub ?? 'me'),
+      platform: 'LinkedIn',
+      name,
+      handle: email,
+      url: 'https://www.linkedin.com/feed/',
+      followers: null,
+      posts: null,
+      views: null,
+      recent: [],
+    }],
+  };
+}
+
+function logActivity(platform: string, title: string, detail = '', url = '') {
+  db.prepare('INSERT INTO social_activity(id,platform,title,detail,url,seen,created_at) VALUES(?,?,?,?,?,0,?)')
+    .run(randomUUID(), platform, title.slice(0, 140), detail.slice(0, 240), url, now());
+  // Keep only the latest 100 events.
+  db.prepare('DELETE FROM social_activity WHERE id NOT IN (SELECT id FROM social_activity ORDER BY created_at DESC LIMIT 100)').run();
+}
+
 // ---------- sync ----------
 const syncing = new Set<string>();
 export async function syncConnection(id: string): Promise<{ ok: boolean; error?: string }> {
@@ -176,15 +219,37 @@ export async function syncConnection(id: string): Promise<{ ok: boolean; error?:
   syncing.add(id);
   try {
     const token = await accessToken(conn);
-    const { accounts, label } = conn.provider === 'google' ? await fetchYouTube(token) : await fetchMeta(token);
+    const { accounts, label } = conn.provider === 'google' ? await fetchYouTube(token)
+      : conn.provider === 'linkedin' ? await fetchLinkedIn(token)
+      : await fetchMeta(token);
     const ts = now(), day = today();
     db.exec('BEGIN');
     try {
+      const prevRows = new Map(
+        (db.prepare('SELECT ref,followers,posts,recent FROM social_accounts WHERE connection_id=?').all(id) as Row[])
+          .map(r => [r.ref as string, r]),
+      );
       const up = db.prepare(`INSERT INTO social_accounts(connection_id,ref,platform,name,handle,url,followers,posts,views,recent,synced_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(connection_id,ref) DO UPDATE SET platform=excluded.platform,name=excluded.name,handle=excluded.handle,url=excluded.url,followers=excluded.followers,
         posts=excluded.posts,views=excluded.views,recent=excluded.recent,synced_at=excluded.synced_at`);
       const hist = db.prepare('INSERT INTO social_history(connection_id,ref,day,followers) VALUES(?,?,?,?) ON CONFLICT(connection_id,ref,day) DO UPDATE SET followers=excluded.followers');
       for (const a of accounts) {
+        const prev = prevRows.get(a.ref);
+        if (prev) {
+          if (a.followers != null && prev.followers != null && a.followers !== prev.followers) {
+            const diff = a.followers - prev.followers;
+            logActivity(a.platform, `${a.handle ? `@${a.handle}` : a.name}: ${diff > 0 ? '+' : ''}${diff} follower${Math.abs(diff) === 1 ? '' : 's'}`,
+              `Now ${a.followers.toLocaleString('en-IN')}`, a.url);
+          }
+          const oldRecent = JSON.parse(prev.recent || '[]') as Recent[];
+          const oldByKey = new Map(oldRecent.map(r => [r.url || r.title, r]));
+          for (const r of a.recent) {
+            const key = r.url || r.title;
+            const old = oldByKey.get(key);
+            if (!old) logActivity(a.platform, `New ${a.platform} post`, r.title, r.url || a.url);
+            else if (r.metric && old.metric && r.metric !== old.metric) logActivity(a.platform, `New engagement on ${a.platform}`, `${r.title} (${r.metric})`, r.url || a.url);
+          }
+        }
         up.run(id, a.ref, a.platform, a.name, a.handle, a.url, a.followers, a.posts, a.views, JSON.stringify(a.recent), ts);
         if (a.followers != null) hist.run(id, a.ref, day, a.followers);
       }
@@ -293,10 +358,20 @@ export function socialRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
     const apps = Object.fromEntries((db.prepare('SELECT provider, client_id FROM oauth_apps').all() as Row[]).map(r => [r.provider, r.client_id as string]));
     const conns = (db.prepare('SELECT id,provider,label,expires_at,connected_at,last_sync_at,last_error FROM social_connections ORDER BY connected_at').all() as Row[])
       .map(r => ({ id: r.id, provider: r.provider, label: r.label, connectedAt: r.connected_at, lastSyncAt: r.last_sync_at, lastError: r.last_error,
-        expiresAt: r.provider === 'meta' && r.expires_at ? new Date(r.expires_at).toISOString() : null, syncing: syncing.has(r.id) }));
+        expiresAt: (r.provider === 'meta' || r.provider === 'linkedin') && r.expires_at ? new Date(r.expires_at).toISOString() : null, syncing: syncing.has(r.id) }));
     const providers = (Object.keys(SOCIAL_PROVIDERS) as ProviderId[]).map(p => ({ id: p, ...SOCIAL_PROVIDERS[p], configured: !!apps[p],
       clientIdHint: apps[p] ? apps[p].slice(0, 10) + '…' : '' }));
     return c.json({ redirectUri: redirectUriFor(c), providers, connections: conns, accounts: listSocial() });
+  });
+  api.get('/social/activity', c => {
+    const items = (db.prepare('SELECT * FROM social_activity ORDER BY created_at DESC LIMIT 30').all() as Row[])
+      .map(r => ({ id: r.id, platform: r.platform, title: r.title, detail: r.detail, url: r.url, seen: !!r.seen, createdAt: r.created_at }));
+    const unseen = (db.prepare('SELECT COUNT(*) n FROM social_activity WHERE seen=0').get() as Row).n as number;
+    return c.json({ unseen, items });
+  });
+  api.post('/social/activity/read', c => {
+    db.prepare('UPDATE social_activity SET seen=1 WHERE seen=0').run();
+    return c.json({ ok: true });
   });
   api.put('/social/:provider/app', sessionOnly, async c => {
     const p = c.req.param('provider'); if (!isProvider(p)) return bad(c, 'Unknown provider', 404);
@@ -314,7 +389,9 @@ export function socialRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
     const scope = SOCIAL_PROVIDERS[p].scopes;
     const url = p === 'google'
       ? googleUrl(app.clientId, redirectUri, scope, state, verifier)
-      : `${URLS.metaAuth}?${new URLSearchParams({ client_id: app.clientId, redirect_uri: redirectUri, response_type: 'code', scope: scope.join(','), state })}`;
+      : p === 'linkedin'
+        ? `${URLS.linkedinAuth}?${new URLSearchParams({ response_type: 'code', client_id: app.clientId, redirect_uri: redirectUri, scope: scope.join(' '), state })}`
+        : `${URLS.metaAuth}?${new URLSearchParams({ client_id: app.clientId, redirect_uri: redirectUri, response_type: 'code', scope: scope.join(','), state })}`;
     return c.json({ url });
   });
   api.delete('/social/connections/:id', sessionOnly, c => {
@@ -344,11 +421,16 @@ export function socialRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
   });
 }
 
-// Shown on Today: connections that failed or will expire within a week.
+// Shown on Today: connections that failed, will expire within a week, or have new social activity.
 export function socialIssues() {
   const soon = Date.now() + 7 * 864e5;
-  return (db.prepare('SELECT id,provider,label,last_error,expires_at FROM social_connections').all() as Row[])
-    .filter(r => r.last_error || (r.provider === 'meta' && r.expires_at && r.expires_at < soon))
+  const connAlerts = (db.prepare('SELECT id,provider,label,last_error,expires_at FROM social_connections').all() as Row[])
+    .filter(r => r.last_error || ((r.provider === 'meta' || r.provider === 'linkedin') && r.expires_at && r.expires_at < soon))
     .map(r => ({ provider: 'social', ref: r.id, name: `${SOCIAL_PROVIDERS[r.provider as ProviderId].name}: ${r.label}`,
       detail: r.last_error ? 'Sync failed' : `Access expires ${new Date(r.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Reconnect.` }));
+  const unseen = (db.prepare('SELECT COUNT(*) n FROM social_activity WHERE seen=0').get() as Row).n as number;
+  if (unseen > 0) {
+    connAlerts.push({ provider: 'social', ref: 'activity', name: 'Social activity', detail: `${unseen} new update${unseen === 1 ? '' : 's'} on your connected accounts.` });
+  }
+  return connAlerts;
 }

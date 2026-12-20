@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { getSetting } from './db.ts';
 import { decrypt } from './secret.ts';
 import { audit, sessionOnly, type Auth } from './auth.ts';
-import { geminiKey, GEMINI_API, GEMINI_MODEL } from './leads.ts';
+import { geminiKey, geminiGenerate, GEMINI_MODEL } from './leads.ts';
 
 export const CLAUDE_MODEL = process.env.CLAUDE_MODEL ?? 'claude-opus-5-5';
 export const anthropicKey = () => { const v = getSetting('anthropic_key'); return v ? decrypt(v) : ''; };
@@ -74,11 +74,11 @@ type Part = { text?: string; thought?: boolean; functionCall?: { id?: string; na
 type Turn = { role: string; parts: unknown[] };
 class GeminiError extends Error {}
 async function generate(body: unknown): Promise<{ candidates?: { content?: { role: string; parts?: Part[] }; finishReason?: string }[] }> {
-  const res = await fetch(`${GEMINI_API}/${GEMINI_MODEL}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) }).catch(() => { throw new GeminiError('Couldn’t reach Gemini. Check your internet connection.'); });
-  if (res.ok) return res.json() as any;
-  const why = String(((await res.json().catch(() => null)) as any)?.error?.message ?? res.status).slice(0, 200);
-  throw new GeminiError(res.status === 429 ? 'Gemini’s usage limit is reached. Wait a minute and try again.' : `Gemini returned an error: ${why}`);
+  try {
+    return (await geminiGenerate(body)).data;
+  } catch (e) {
+    throw new GeminiError((e as Error).message);
+  }
 }
 
 export function assistantRoutes(api: Hono<{ Variables: { auth: Auth } }>, app: Hono<any>) {

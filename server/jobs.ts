@@ -8,6 +8,7 @@ import { audit, sessionOnly, type Auth } from './auth.ts';
 import { ask } from './draft.ts';
 import { geminiKey, csvCell } from './leads.ts';
 import { claudeReady } from './assistant.ts';
+import { getMailSnapshot, type Mail } from './mail.ts';
 
 type Row = Record<string, any>;
 db.prepare('INSERT OR IGNORE INTO types(id,name,position,stages,fields,invoiceable) VALUES(?,?,?,?,?,0)').run(
@@ -48,6 +49,29 @@ export function jobRoutes(api: Hono<{ Variables: { auth: Auth } }>) {
   const bad = (c: any, m: string, code: any = 400) => c.json({ error: m }, code);
   const body = async <T extends z.ZodTypeAny>(c: any, s: T) => s.safeParse(await c.req.json().catch(() => null));
   api.use('/jobs/*', sessionOnly);
+
+  api.get('/jobs/mail', async c => {
+    const fresh = c.req.query('fresh') === '1';
+    const snap = await getMailSnapshot(fresh);
+    const jobs = (db.prepare("SELECT id,name,client,status,custom FROM items WHERE type_id='job'").all() as Row[]).map(r => {
+      const x = JSON.parse(r.custom) as Record<string, string>;
+      return {
+        id: r.id as string,
+        role: String(r.name).split(' — ')[0],
+        company: String(x.company || r.client || '').trim(),
+        email: String(x.email || '').trim().toLowerCase(),
+        status: String(r.status),
+      };
+    });
+    const matchesFor = (m: Mail) => {
+      const hay = `${m.from} ${m.fromEmail} ${m.subject} ${m.snippet}`.toLowerCase();
+      return jobs
+        .filter(j => (j.email && m.fromEmail === j.email) || (j.company.length >= 3 && hay.includes(j.company.toLowerCase())))
+        .map(j => ({ id: j.id, role: j.role, company: j.company, status: j.status }));
+    };
+    const mails = snap.applications.map(m => ({ ...m, matches: matchesFor(m) }));
+    return c.json({ connected: snap.accounts.length > 0, accounts: snap.accounts, mails });
+  });
 
   api.get('/jobs/about', c => c.json({ about: profile(), gemini: !!geminiKey(), claude: claudeReady() }));
   api.put('/jobs/about', async c => {
