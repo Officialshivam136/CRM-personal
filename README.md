@@ -1,29 +1,74 @@
+<div align="center">
+
 # Shivam-CRM
 
-A local-first CRM for one person who builds and sells websites and AI agents. It runs on your own computer,
-keeps its data in a single SQLite file, and lets Claude work with your records without ever reaching your secrets.
+**A local-first personal CRM for builders, freelancers, and job seekers.**  
+Manage leads, job applications, invoices, hosting, social activity, mail, an encrypted password & finance vault, and **Ask Gemini** — all from one single SQLite file on your machine.
 
 [![CI](https://github.com/Officialshivam136/CRM-personal/actions/workflows/ci.yml/badge.svg)](https://github.com/Officialshivam136/CRM-personal/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?logo=tailwindcss&logoColor=white)
 
-## Features
+<br />
+
+<img src="docs/screenshots/dashboard.png" alt="Shivam-CRM Dashboard" width="100%" />
+
+</div>
+
+---
+
+## ✨ Features
 
 | Area | What you can do |
 |---|---|
-| **Leads** | Pipeline board (New, Contacted, Proposal, Won, Lost), expected value, follow-up dates |
-| **Services** | Price list you can pick from while writing an invoice |
-| **Invoices** | INR and USD, Draft / Sent / Paid, print or save as PDF with your business details |
-| **Items and Types** | Website builds, deployed sites, agents and your own record types with custom fields |
-| **Today** | Due follow-ups, things needing attention, pending approvals |
-| **Hosting** | Vercel and Cloudflare sites with live status; redeploy Vercel sites with approval |
-| **Social** | Read-only stats for YouTube, Facebook Pages and Instagram business accounts |
-| **Mail** | Important Gmail and LinkedIn alert emails from several accounts |
-| **Vault** | Card and bank details, encrypted with a separate vault password |
-| **Ask Gemini** | Chat inside the CRM that reads and updates records |
-| **MCP server** | Lets Claude Code use the CRM from any session |
+| **Today Dashboard** | Overdue and due-today follow-ups, next 7 days, lead pipeline summary, unpaid invoices, site health alerts, and social activity updates |
+| **Leads** | Drag-and-drop pipeline (`New`, `Contacted`, `Proposal`, `Won`, `Lost`), OpenStreetMap & Gemini lead finder, Google Sheet import & hourly sync, WhatsApp/Email message drafts, PDF/CSV export |
+| **Job Applications** | Track roles from `Saved` → `Applied` → `Interview` → `Offer` / `Rejected`, auto-filled follow-ups, cover letter & follow-up writer (Template / Gemini / Claude), CSV export, and **linked Gmail application emails** |
+| **Mail** | Read-only multi-account Gmail view with tabs for **Important**, **Applications** (tagged `Offer`, `Interview`, `Rejected`, `Applied`), **LinkedIn**, and **Instagram** alerts — never saved to disk |
+| **Vault (Password Manager)** | Encrypted **Logins** (with username/password quick-copy, URL launcher, live search, strength meter, and CSPRNG password generator), **Cards**, **Bank accounts**, **Subscriptions**, and **Secure notes** — protected by a separate master password & recovery key |
+| **Services, Quotes & Invoices** | Service catalog, printable quotations that convert to INR/USD invoices, UPI QR codes on unpaid rupee invoices, payment reminders, and monthly **Income** reports |
+| **Hosting & Site Watch** | Vercel and Cloudflare site status, approval-gated Vercel redeploys, plus automated uptime, SSL expiry (14d), and RDAP domain expiry (30d) checks |
+| **Social** | Read-only OAuth connections for **YouTube** (Google), **Facebook Pages & Instagram** (Meta), and **LinkedIn**, hourly syncs, 7-day follower trends, and an **Activity notifications** feed |
+| **Ask Gemini** | Built-in AI assistant with CRM tool access (reads/updates records, drafts invoices) and automatic fallback across Gemini Flash models (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.8-flash`) |
+| **Custom Types & Items** | Create your own record types with custom stages and fields for websites, agents, deployments, or anything else |
 
-## Quick start
+---
 
-Needs [Node.js](https://nodejs.org) 24 or newer.
+## 📸 Screenshots
+
+### Leads Pipeline
+Drag-and-drop leads across stages, launch ready-written WhatsApp/Email drafts, import from Google Sheets, or find new local businesses.
+
+<img src="docs/screenshots/leads.png" alt="Leads Pipeline" width="100%" />
+
+### Job Applications & Email Tracking
+Track every role, write tailored cover letters, and match application, interview, offer, and recruiter emails directly from Gmail.
+
+<img src="docs/screenshots/jobs.png" alt="Job Applications Pipeline" width="100%" />
+
+### Encrypted Vault & Password Manager
+Store logins, cards, bank accounts, subscriptions, and secure notes with AES-256-GCM encryption, quick-copy buttons, auto-clearing clipboard (30s), and a built-in password generator.
+
+<img src="docs/screenshots/vault.png" alt="Vault Password Manager" width="100%" />
+
+### Social Connections & Activity Notifications
+Monitor YouTube, Facebook, Instagram, and LinkedIn connections in one place, with automatic follower/post/engagement change alerts.
+
+<img src="docs/screenshots/social.png" alt="Social Connections and Activity" width="100%" />
+
+### Invoices
+Create INR and USD invoices with print/PDF support, UPI QR codes, payment status tracking, and one-click reminders.
+
+<img src="docs/screenshots/invoices.png" alt="Invoices Screen" width="100%" />
+
+---
+
+## 🚀 Quick Start
+
+Requires **[Node.js](https://nodejs.org) 24 or newer**.
 
 ```bash
 git clone https://github.com/Officialshivam136/CRM-personal.git
@@ -33,142 +78,123 @@ npm run build
 npm start
 ```
 
-Open <http://localhost:3100> and choose a password.
+Open **<http://localhost:3100>** and create your login password.
 
-### Windows desktop shortcut
+### Windows Desktop Shortcut (optional)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1 -AutoStart
 ```
 
-This puts **Shivam-CRM** on the desktop. It starts the server if needed and opens the CRM.
-`-AutoStart` also starts it when you log in; leave it off if you only want the shortcut.
+Creates a **Shivam-CRM** desktop shortcut that launches the server when needed and opens the app. Omit `-AutoStart` if you don't want it starting on login.
 
-## Development
+---
+
+## 🛠️ Development
 
 ```bash
-npm run dev        # UI on http://localhost:5173 with live reload, API on 3100
-npm run typecheck
-npm run build
+npm run dev        # Vite UI on http://localhost:5173 + Hono API on :3100
+npm run typecheck  # Strict TypeScript check (server + web)
+npm run build      # Production frontend bundle -> dist/
+npm start          # Run production server on http://localhost:3100
 ```
 
-**Stack:** TypeScript, [Hono](https://hono.dev), `node:sqlite`, Zod, React, Vite, Tailwind CSS, TanStack Query.
+### Tech Stack
+- **Backend:** TypeScript, [Hono](https://hono.dev), `node:sqlite` (WAL mode), Zod
+- **Frontend:** React 19, Vite, Tailwind CSS v4, TanStack Query, React Router, Lucide Icons
+- **Security:** `scrypt`, AES-256-GCM, TOTP 2FA, CSRF origin checks, strict CSP
 
+### Project Structure
+
+```text
+server/
+  index.ts         # Hono app, core CRUD routes, dashboard, static SPA serving
+  db.ts            # SQLite schema, WAL setup, built-in types
+  auth.ts          # Sessions, scrypt hashing, rate limiting, audit log
+  secret.ts        # AES-256-GCM token/key encryption using data/.secret
+  twofactor.ts     # TOTP 2FA + one-time recovery codes
+  vault.ts         # Separate-password encrypted vault & password manager
+  mail.ts          # Read-only in-memory Gmail reader (Important, Applications, LinkedIn, Instagram)
+  jobs.ts          # Job pipeline rules, cover letter drafts, Gmail matching, CSV export
+  leads.ts         # Sheet import, OpenStreetMap/Gemini finder, Gemini API client with fallback
+  assistant.ts     # Ask Gemini in-app chat with CRM tool calling
+  draft.ts         # AI message drafts (Gemini / Claude)
+  social.ts        # YouTube, Meta/Instagram & LinkedIn OAuth + activity tracking
+  hosting.ts       # Vercel/Cloudflare sync & approval-gated redeploys
+  watch.ts         # Uptime, SSL, and RDAP domain expiry checks
+  quotes.ts        # Quotations -> invoice conversion
+  business.ts      # Services, business details, invoices, income report
+  calendar.ts      # Google Calendar follow-up sync
+  backup.ts        # Daily SQLite VACUUM INTO backups
+  phone.ts         # Tailscale remote access gate
+web/src/           # React SPA (pages, shell, components, API client)
+docs/screenshots/  # README UI screenshots (generated from isolated demo data)
+scripts/           # Windows launcher & desktop shortcut helpers
+data/              # Local SQLite DB & encryption key (gitignored)
 ```
-server/    API, auth, encryption, integrations, MCP server
-web/       React app
-scripts/   Windows launcher and shortcut, MCP helper
-data/      Your database and key (created on first run, never committed)
-```
 
-## Security
+---
 
-- Password hashed with scrypt, optional two-factor login, login throttling, activity log.
-- Integration tokens and AI API keys are encrypted with AES-256-GCM using `data/.secret`.
-- The vault has its own password. It is never available to access keys or Claude.
-- Mail is readable only from a signed-in browser. Messages are not stored on disk.
-- The server listens on localhost only unless you set `HOST`.
+## 🔒 Security Model
 
-**Back up the whole `data/` folder.** The database cannot be decrypted without `data/.secret`.
+- **Login & 2FA:** Passwords hashed with `scrypt`, 14-day `HttpOnly` + `SameSite=Strict` cookies, login throttling, strict CSP/security headers, and optional TOTP two-factor login with recovery codes.
+- **Encryption at rest:** Third-party tokens and AI API keys are encrypted with **AES-256-GCM** using `data/.secret`.
+- **Isolated Vault:** Uses a random Data Encryption Key (DEK) wrapped by your separate vault password (`scrypt`) and a one-time recovery key. Auto-locks after 5 idle minutes; copied secrets auto-clear after 30 seconds.
+- **Read-only Mail:** Emails are read into memory with a 5-minute TTL and **never written to disk**.
+- **Local-only by default:** Listens on `127.0.0.1` unless `HOST` is overridden. Phone access via Tailscale blocks Vault, Mail, Backups, and Security settings.
 
-## Connecting services
+> **Important:** Back up the entire `data/` folder (`shivam-crm.db` **and** `.secret`). Encrypted tokens and 2FA cannot be decrypted without `data/.secret`.
+
+---
+
+## 🔌 Connecting Integrations
 
 ### Ask Gemini
+Open **Ask Gemini** and paste an API key from [Google AI Studio](https://aistudio.google.com/apikey). Uses `gemini-3.5-flash-lite` by default with automatic fallback to `gemini-3.1-flash-lite` and `gemini-3.8-flash` if a model times out or hits high demand. Override with `GEMINI_MODEL`.
 
-Open **Ask Gemini** and paste an API key from [Google AI Studio](https://aistudio.google.com/apikey). It can create and
-update records and draft invoices. It cannot delete, and has no access to the vault, mail or deploys. What you ask and
-the records it reads (names, phones, emails, notes) are sent to Google; on the free plan Google may use them to improve
-its products. Model: `GEMINI_MODEL`.
+### Gmail, YouTube, Google Sheets & Calendar
+1. Create a Google Cloud OAuth client (`Web application`).
+2. Add `http://localhost:3100/api/social/callback` as an authorized redirect URI.
+3. Enable the APIs you want (**Gmail API**, **YouTube Data API v3**, **Google Sheets API**, **Google Calendar API**).
+4. Enter the Client ID and Secret under **Social → Google**, then connect each service.
 
-### Claude Code (MCP)
+### Meta (Facebook & Instagram) & LinkedIn
+- **Meta:** Add your Business App ID & Secret under **Social → Meta** to sync Facebook Pages and Instagram business/creator accounts with live follower and post activity alerts.
+- **LinkedIn:** Add your LinkedIn Developer Client ID & Secret under **Social → LinkedIn** (OpenID Connect). LinkedIn activity notifications also arrive automatically via **Mail → LinkedIn** when Gmail is connected.
+- **Personal Instagram:** Email alerts are collected under **Mail → Instagram** even without a Meta Business app.
 
-1. In **Claude access**, create a key and copy it (it is shown once).
-2. With the key on the clipboard, run from the project folder (PowerShell):
+### Vercel & Cloudflare
+Add a Vercel token and a read-only Cloudflare token on the **Hosting** screen to monitor deployments and trigger approval-gated Vercel redeploys.
 
-```powershell
-claude mcp add shivam-crm -s user -e "CRM_API_KEY=$(Get-Clipboard)" -e CRM_URL=http://localhost:3100 -- node "$PWD\node_modules\tsx\dist\cli.mjs" "$PWD\server\mcp.ts"
-```
+---
 
-The CRM must be running. Writing needs a **Read and update** key, and nothing can delete.
-A redeploy requested by Claude runs only after you approve it in the CRM.
-
-### Gmail and YouTube
-
-Create a Google OAuth client, enable the **Gmail API** and **YouTube Data API**, and add the redirect address shown in the
-CRM (`http://localhost:3100/api/social/callback`). Enter the client ID and secret under **Social**, then use
-**Mail → Connect Gmail**. While the Google app is in "Testing", add each address as a test user; sign-ins expire after 7 days.
-
-### Meta, Vercel and Cloudflare
-
-**Social → Set up** walks through the Meta app. **Hosting** takes a Vercel token and a read-only Cloudflare token.
-
-## Configuration
+## ⚙️ Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `3100` | Server port |
-| `HOST` | `127.0.0.1` | Listen address |
-| `CRM_DB` | `data/shivam-crm.db` | Database file |
-| `PUBLIC_URL` | not set | Public address when hosted on a server |
-| `SETUP_TOKEN` | not set | Required to set the first password on a hosted server |
-| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for Claude message drafts |
+| `HOST` | `127.0.0.1` | Listen address (`0.0.0.0` in Docker) |
+| `CRM_DB` | `data/shivam-crm.db` | Path to SQLite database |
+| `PUBLIC_URL` | *(unset)* | Public base URL when hosted online |
+| `SETUP_TOKEN` | *(unset)* | Required to claim first-run setup when `PUBLIC_URL` is set |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Primary Gemini model (with automatic fallback) |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Optional Claude model for message drafts |
 
-## Hosting it on a server (optional)
+---
 
-The CRM is one long-running process with a database file, so it needs a server with a persistent disk. GitHub Pages,
-Vercel and Workers will not run it. A `Dockerfile` and a `fly.toml` for [Fly.io](https://fly.io) are included.
-Run a single instance, set `PUBLIC_URL` and `SETUP_TOKEN`, and turn on two-factor login.
+## ☁️ Hosting
 
-### Lead import, lead finder and downloads
+Because Shivam-CRM uses a single SQLite file and background schedulers, deploy it as **one always-on instance with a persistent disk** (static/serverless hosts like Vercel, Netlify, GitHub Pages, or Cloudflare Workers cannot run it):
 
-- **Import Google Sheet:** share the sheet as "Anyone with the link" and paste its link. The first row needs headings
-  including Name or Business. Existing leads are skipped.
-- **Find new leads:** pick a city and kind of business. Listings come from OpenStreetMap (© OpenStreetMap contributors),
-  and contact details from each business's own website; unpublished details stay blank. It can run daily while the computer is on.
-- **Gemini (optional):** an API key with billing enabled lets the finder use Gemini web search.
-- **Google Sheet per search:** enable the **Google Sheets API** in your Google project, then **Connect Google Sheets**.
-  The CRM asks only for access to the files it creates.
-- **Download PDF / CSV:** all leads, or the leads from one search. PDF uses Microsoft Edge or Chrome on this computer.
+- **Fly.io (included):** A ready-to-use [Dockerfile](Dockerfile), [fly.toml](fly.toml) (`sin` region, 512MB RAM, `/data` volume), and [start.sh](start.sh) are included. Set `PUBLIC_URL` and `SETUP_TOKEN`, keep `min_machines_running = 1` (single machine only), and enable 2FA immediately.
+- **VPS / Railway / Render:** Run the Docker image with a persistent volume mounted at `/data` and `CRM_DB=/data/shivam-crm.db`.
+- **Private phone access (free):** Keep it running on your PC, enable 2FA, turn on **Settings → Use on your phone**, and run `tailscale serve --bg 3100` *(never `tailscale funnel`)*.
 
-### Messaging leads and backups
+### Backups & Restore
+One consistent `VACUUM INTO` snapshot is saved daily in `data/backups/` (last 14 kept), plus an optional second folder in **Settings** (without `.secret`).
 
-- **WhatsApp / Email buttons:** open a ready-written message in WhatsApp or Gmail. You read it and press send. The lead
-  moves to Contacted with a follow-up in 3 days (untick the box to skip that).
-- **Backups:** one copy a day in `data/backups` (last 14 kept), with an optional second folder in **Settings**.
-  To restore: stop the CRM, replace `data/shivam-crm.db` with a backup copy, delete any `shivam-crm.db-wal` and
-  `shivam-crm.db-shm` next to it, and start again. The second folder has no `data/.secret`: keep your own copy of that
-  file somewhere safe, or connected accounts and two-factor login won't open after a restore.
-
-### Quotations, payments, income and site watch
-
-- **Quotations:** price services, print or save as PDF, then **Make invoice** when the client agrees.
-- **UPI QR:** add your UPI ID in **Settings**; unpaid rupee invoices then print with a scan-to-pay code.
-- **Remind:** on **Invoices**, open a ready-written payment reminder in WhatsApp or Gmail.
-- **Today:** follow-ups that are due have WhatsApp and Email buttons.
-- **Income:** paid amounts by month, what is waiting, and which services earn most.
-- **Check website:** on a lead, a quick read of their home page with points you can put in your message.
-- **Site watch (Hosting):** every 6 hours while the CRM runs, checks that sites in your items and hosting accounts are up and
-  warns before an SSL certificate (14 days) or domain (30 days) runs out. Domain names are looked up through rdap.org.
-
-### AI message drafts and phone access
-
-- **Write with Gemini / Claude:** in the message box, pick a language and get a draft. Only the business name, city,
-  service and website notes are sent to the AI. Uses your own key; check the text before sending.
-- **Phone:** turn on two-factor login, then **Settings → Use on your phone**. Install Tailscale on both devices and run
-  `tailscale serve --bg 3100`. Vault, mail, access keys and security settings stay on the computer. Never use
-  `tailscale funnel`, which would make the CRM public.
-
-### Automatic sheet leads and Google Calendar
-
-- **Sheet:** Leads → Import Google Sheet → tick **Check this sheet every hour**. New rows become leads with a follow-up
-  for today. A lead you delete stays deleted. The sheet must be shared as “Anyone with the link”, so anyone who has
-  the link can read it.
-- **Calendar:** enable the Google Calendar API in your Google project, then **Settings → Connect Google Calendar**.
-  Follow-ups appear in a “Shivam-CRM” calendar at 10:00. The CRM can only use calendars it created.
-
-### Job applications
-
-**Job applications** tracks jobs from Saved to Offer or Rejected. Moving one to Applied fills in the date and sets a
-follow-up in 7 days, which shows on Today and in Google Calendar. **Write** prepares a cover letter or follow-up from
-your **About me** text and the pasted job description (a plain template, or Gemini/Claude with your own key). The CRM
-doesn't send or apply anywhere. CSV download included.
+To restore:
+1. Stop the CRM.
+2. Replace `data/shivam-crm.db` with your backup copy.
+3. Delete any `shivam-crm.db-wal` and `shivam-crm.db-shm` files next to it.
+4. Keep your original `data/.secret` in place and start the CRM again.
